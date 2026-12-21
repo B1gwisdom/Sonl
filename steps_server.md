@@ -12,7 +12,7 @@
 | A0 | M0 | 服务端骨架与健康检查 | ✅ 2026-12-21 |
 | A1 | M1 | 账号体系与 Token 鉴权 | ✅ 2026-12-21 |
 | A2 | M1 | WebSocket 网关与心跳 | ✅ 2026-12-21 |
-| A3 | M1 | 单聊消息路由与落库 | ⏳ 待开始 |
+| A3 | M1 | 单聊消息路由与落库 | ✅ 2026-12-21 |
 | A4 | M2 | 群聊与成员管理 | ⏳ 待开始 |
 | A5 | M2 | 离线补拉与已读回执 | ⏳ 待开始 |
 | A3b | M2 | 好友关系 REST 与申请推送帧 | ⏳ 待开始 |
@@ -48,6 +48,7 @@
 
 ## A3 单聊消息路由与落库
 
+- 状态：✅ 2026-12-21（提前 D2：`models/message.dart`、`models/conversation.dart`、`services/conversation_service.dart`、`services/message_service.dart`、`ws/handlers/message_handler.dart`、`rest/conversation_routes.dart`、`db/seed.dart`、`tool/seed.dart`；`msg.send` → `msg.ack` + `msg.new`、会话列表与消息分页已上线；新增 20 项测试，`dart test` 48 项全部通过）
 - 目标：`msg.send` 落库分配 seq、回 `msg.ack`、向对端推 `msg.new`；`clientMsgId` 幂等去重。
 - 涉及文件：`server/lib/ws/handlers/message_handler.dart`、`server/lib/services/conversation_service.dart`、`server/lib/services/message_service.dart`、`server/lib/rest/conversation_routes.dart`。
 - 完成判据：两端互发消息 300ms 内到达；重复 clientMsgId 不产生第二条记录；非会话成员发送被拒；`GET /api/conversations/:id/messages` 分页正确。

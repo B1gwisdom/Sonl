@@ -19,7 +19,7 @@
 
 > 本文件只保留总览与索引，不重复各步细节；每一步的"目标 / 涉及文件 / 完成判据"看对应分部文件。逐日任务与评分进度看 `timeline.md`。
 
-## 本次执行清单（D1 · 2026-12-21 · A）
+## D1 执行清单（2026-12-21 · A，已完成）
 
 > 状态图例：`✅ YYYY-MM-DD` 已完成｜`⏳ 待开始`｜`🚧 进行中`｜`❌ 已阻塞（原因）`
 > 当天总目标：完成 Step 3 协议冻结（G0）→ A0 服务端骨架 → 尽量 A1 账号鉴权（G1）。
@@ -83,6 +83,82 @@
 - 涉及文件：`docs/protocol.md`、`steps.md`、`steps_server.md`。
 - 完成判据：`main` 分支不受影响；`feat/A-server` 远端已更新。
 
+## D2 执行清单（2026-12-22 · A，已提前完成）
+
+> 状态图例：`✅ YYYY-MM-DD` 已完成｜`⏳ 待开始`｜`🚧 进行中`｜`❌ 已阻塞（原因）`
+> 背景：D1 任务（Step 3 协议冻结 + A0 + A1 + 可选 A2）已全部完成并合并 `main`（`b0c03d8`，28 项测试通过）；按用户要求提前准备 D2 的 A 任务。
+> 当天总目标：完成 A3 单聊消息路由与落库（G3 最小闭环）+ 最小 seed；实现 `msg.send → 落库分配 seq → msg.ack → msg.new`、`GET /api/conversations`、`GET /api/conversations/:id/messages`、`clientMsgId` 去重；seed 预置 `demo1` / `demo2` 互为好友与单聊会话。
+> 分支：`feat/A-server`；用户已确认按推荐执行，于 2026-12-21 提前完成（合并 `main` 待确认）。
+
+| Step | 对应阶段 | 内容 | 状态 |
+|---|---|---|---|
+| 4.4 | M1 / A3 | 单聊消息路由与落库 + 最小 seed | ✅ 2026-12-21 |
+| 4.4.1 | M1 / A3 | 消息/会话模型与会话服务 | ✅ 2026-12-21 |
+| 4.4.2 | M1 / A3 | 消息发送事务与幂等去重 | ✅ 2026-12-21 |
+| 4.4.3 | M1 / A3 | WS `msg.send` 处理器与扇出 | ✅ 2026-12-21 |
+| 4.4.4 | M1 / A3 | 会话列表与消息分页 REST | ✅ 2026-12-21 |
+| 4.4.5 | M1 / A3 | 最小 seed、测试、状态与提交推送 | ✅ 2026-12-21 |
+
+### Step 4.4 — A3 单聊消息路由与落库 + 最小 seed
+
+- 做什么：完成 A3 全链路，使双端可通过 WS 实时单聊并持久化；提供会话列表与历史消息 REST；seed 提供演示账号、好友关系与单聊会话。
+- 涉及文件：`server/lib/models/message.dart`、`server/lib/models/conversation.dart`、`server/lib/services/conversation_service.dart`、`server/lib/services/message_service.dart`、`server/lib/ws/handlers/message_handler.dart`、`server/lib/ws/ws_gateway.dart`、`server/lib/rest/conversation_routes.dart`、`server/lib/app.dart`、`server/lib/db/seed.dart`、`server/tool/seed.dart`、`server/test/`、`docs/protocol.md`、`steps_server.md`、`steps.md`。
+- 完成判据：两个 WS 客户端互发文本消息 300ms 内到达（本机实测）；重复 `clientMsgId` 不产生第二条记录、只重发 ack；非成员发送被拒；会话列表与消息分页符合 `docs/protocol.md` §2.4 / §3.5；`dart analyze` 0 issue、`dart test` 全部通过；协议就绪状态与步骤状态更新。
+- 依赖：A2（已完成）。
+
+### Step 4.4.1 — 消息/会话模型与会话服务
+
+- 做什么：
+  - `Message` / `Conversation` 模型与完整 JSON 序列化（字段与 `docs/protocol.md` §2.3 / §2.4 一致，含 `peer`、`members`、`memberIds`、`lastMessage`、`lastSeq`、`unread`、`lastMsgAt`）。
+  - `ConversationService`：会话存在性/成员身份校验；单聊双方好友校验；会话列表查询（按 `COALESCE(last_msg_at, created_at)` 倒序，相同再按 `created_at` 倒序；`unread` 为 `seq > last_read_seq` 且非本人发送的条数；无消息时 `lastMessage=null`、`lastSeq=0`、`lastMsgAt=createdAt`）；单聊会话查找/复用辅助方法（供 seed 与后续 A3b/A4 使用）。
+- 涉及文件：`server/lib/models/message.dart`、`server/lib/models/conversation.dart`、`server/lib/services/conversation_service.dart`。
+- 完成判据：`dart analyze` 无 issue；模型 JSON 字段齐全且不含内部字段。
+
+### Step 4.4.2 — 消息发送事务与幂等去重
+
+- 做什么：
+  - `MessageService.sendMessage({senderId, clientMsgId, convId, type, content})`：
+    - 校验 `clientMsgId` 非空、`type` 仅允许 `text`（`image` 留 P1，`system` 仅服务端）、`content` 去首尾空白非空且 ≤2000；
+    - 校验会话存在、发送者为成员；单聊额外校验双方仍为好友；
+    - 幂等：按 `client_msg_id` 查询——同一发送者且同一会话时复用已有消息返回（不新增、不分配新 seq、不重复推送）；不同发送者或不同会话抛 `VALIDATION_ERROR`；
+    - 新消息：`BEGIN IMMEDIATE` 事务内 `seq = COALESCE(MAX(seq),0)+1`（按 convId）、生成 `msg_` ID、写入 `messages`、更新 `conversations.last_msg_at=createdAt`，提交/回滚；
+    - 返回 ack 数据与接收者列表（会话内除发送者外的全部成员 ID）。
+- 涉及文件：`server/lib/services/message_service.dart`。
+- 完成判据：单测覆盖 seq 递增、重复 `clientMsgId` 幂等、好友/成员/参数校验；`dart analyze` 无 issue。
+
+### Step 4.4.3 — WS `msg.send` 处理器与扇出
+
+- 做什么：
+  - 新增 `MessageHandler`：已认证连接收到 `msg.send` 帧时调用 `MessageService`，成功向发送者回 `msg.ack`（`{clientMsgId, msgId, convId, seq, createdAt}`，原样回传请求 `id`），再向会话内其余在线成员逐个推送 `msg.new`（`{message}`，离线成员不推）；
+  - 业务异常转 `err` 帧（带 `code/message/refId`），保持连接可用；`ws_gateway.dart` 已认证分支接入 `msg.send` 分发；
+  - `app.dart` 装配 `ConversationService` / `MessageService` / `MessageHandler` 并传入网关。
+- 涉及文件：`server/lib/ws/handlers/message_handler.dart`、`server/lib/ws/ws_gateway.dart`、`server/lib/app.dart`。
+- 完成判据：双 WS 客户端互发消息，对端收到 `msg.new`、发送者收到 `msg.ack` 且不收到自己的 `msg.new`；错误路径返回 `err` 且连接不断；`dart analyze` 无 issue。
+
+### Step 4.4.4 — 会话列表与消息分页 REST
+
+- 做什么：
+  - `ConversationRoutes`：`GET /api/conversations`（当前用户全部会话，按 `lastMsgAt` 倒序，字段完整）；`GET /api/conversations/:id/messages`（鉴权、成员校验；`beforeSeq` 与 `afterSeq` 互斥，同时传 400；`limit` 1–100 默认 30；`afterSeq` 取 `seq > afterSeq` 最早至多 limit 条；`beforeSeq` 取 `seq < beforeSeq` 最近 limit 条后反转为升序；都不传返回最新 limit 条；始终升序返回）；
+  - 路由挂入受 `requireAuth` 保护的管线；错误映射 `NOT_FOUND` / `FORBIDDEN` / `VALIDATION_ERROR`。
+- 涉及文件：`server/lib/rest/conversation_routes.dart`、`server/lib/app.dart`。
+- 完成判据：无 Token 访问 401；非成员 403；会话不存在 404；分页边界与排序符合协议；`dart analyze` 无 issue。
+
+### Step 4.4.5 — 最小 seed、测试、状态与提交推送
+
+- 做什么：
+  - `server/lib/db/seed.dart` + `server/tool/seed.dart`：幂等创建 `demo1` / `demo2` / `demo3`（口令 `123456`，加盐哈希入库）；写入 `demo1` ↔ `demo2` 双向好友；复用或创建 `demo1` ↔ `demo2` 单聊会话（含双方成员）；重复执行不产生重复账号/好友/会话；脚本打印账号与单聊 `convId`，供 B/C 联调；
+  - 测试：新增 REST 与 WS 测试（会话列表/未读数/排序、消息分页边界、`msg.send` 收发与 300ms 内到达实测、ack 字段与 `id` 回传、幂等与冲突、非成员/非好友/参数错误、离线后 `afterSeq` 补拉、seed 幂等）；现有 28 项测试保持通过；
+  - 文档状态：`docs/protocol.md` 将 `GET /api/conversations`、`GET /api/conversations/:id/messages`、`msg.send`、`msg.ack`、`msg.new` 就绪状态改为“已上线”并登记变更记录（不改协议字段）；`steps_server.md` A3 标 ✅；`steps.md` 4.4* 与步骤总览 Step 4 更新；
+  - 提交与推送：在 `feat/A-server` 提交（提交信息 `A: 实现单聊消息落库与会话接口（A3）`）并推送；**合并 `main` 另行等待用户确认**。
+- 涉及文件：`server/lib/db/seed.dart`、`server/tool/seed.dart`、`server/test/conversation_test.dart`、`server/test/message_test.dart`、`server/test/seed_test.dart`（可合并为 1~2 个文件）、`docs/protocol.md`、`steps_server.md`、`steps.md`。
+- 完成判据：`dart analyze` 0 issue；`dart test` 全部通过；真实启动服务后 `curl.exe --noproxy "*"` 验证会话/消息接口与 seed 数据；`feat/A-server` 远端更新；`main` 不受影响。
+
+**已确认点（用户已确认按推荐执行）**
+
+1. D2 最小 seed 是否按推荐同时创建 `demo1` ↔ `demo2` 单聊会话（否则 B/C 当晚没有 `convId` 可联调）？推荐：是。
+2. `POST /api/conversations`（单聊/建群）是否留到 D3 的 A3b/A4，D2 仅靠 seed 提供单聊会话？推荐：是。
+3. 客户端 `msg.send` 仅开放 `type=text`，`image` 留 P1、`system` 仅服务端，是否符合预期？推荐：是。
+
 ## 步骤总览
 
 | Step | 对应阶段 | 内容 | 状态 |
@@ -91,7 +167,7 @@
 | 1 | M0 | 需求文档 `docs/requirements.md` | ✅ 2026-12-21 |
 | 2 | M0 | 统一开发文档 + 契约草案 | ✅ 2026-12-21（草案 v0.1） |
 | 3 | M0 | 冻结协议与数据模型（拆出 `docs/protocol.md`） | ✅ 2026-12-21（待发群已读） |
-| 4 | M1 | 服务端账号 + WS 单聊链路（A0 ~ A3） | 🚧 进行中（A0/A1/A2 已上线） |
+| 4 | M1 | 服务端账号 + WS 单聊链路（A0 ~ A3） | ✅ 2026-12-21（A0~A3 已上线） |
 | 5 | M1 | 客户端骨架 + 登录 + 列表页（B0 ~ B5、C0 ~ C2） | ⏳ 待开始 |
 | 6 | M2 | 群聊 + 未读提示 + 本地记录搜索（A4 ~ A5、C3 ~ C5、D0 ~ D2） | ⏳ 待开始 |
 | 7 | M2 | 原创 Rive 资产与集成（D3 ~ D4） | ⏳ 待开始 |
@@ -146,3 +222,11 @@
 - ✅ 4.3.3：新增 `server/test/ws_test.dart` 13 项（auth 成功/失败/超时、未认证帧、重复 auth、非法 JSON、`ping/pong`、踢旧连接、心跳超时与刷新、`presence` 上下线）；`dart analyze` 0 issue，`dart test` 28 项全部通过（原 15 + 新 13）
 - ✅ 4.3.4：`docs/protocol.md` WS 帧 `auth`/`auth.ok`/`err`/`ping`/`pong`/`presence` 就绪状态更新为“已上线”并登记变更记录；`steps.md`、`steps_server.md` 状态更新
 - 备注：先前的“`main` 尚未合并”已在晚间合并解决（`a474062` 已推送）；A2 提交在 `feat/A-server`，是否合并 `main` 待定
+
+### D2 提前执行记录（2026-12-21，分支 `feat/A-server`）
+
+- ✅ 4.4.1：新增 `server/lib/models/message.dart`、`server/lib/models/conversation.dart`、`server/lib/services/conversation_service.dart`（会话列表字段与排序、成员/好友校验、单聊会话查找/复用）；`dart analyze` 0 issue，原 28 项测试保持通过
+- ✅ 4.4.2：新增 `server/lib/services/message_service.dart`（`msg.send` 校验、事务分配 seq、`clientMsgId` 幂等与冲突、历史消息分页）；新增 `server/test/message_test.dart` 6 项，共 34 项通过
+- ✅ 4.4.3：新增 `server/lib/ws/handlers/message_handler.dart`（`msg.send` → `msg.ack` + 扇出 `msg.new`，错误回 `err` 带 `refId`）；`ws_gateway.dart` 接入、`app.dart` 装配；新增 `server/test/support/ws_test_client.dart` 与 `server/test/ws_message_test.dart` 4 项（含双端 300ms 内到达实测、幂等、错误不断连），共 38 项通过
+- ✅ 4.4.4：新增 `server/lib/rest/conversation_routes.dart`（`GET /api/conversations`、`GET /api/conversations/:id/messages`，参数校验与分页语义）；`app.dart` 挂载受 `requireAuth` 保护的路由；新增 `server/test/conversation_test.dart` 7 项，共 45 项通过
+- ✅ 4.4.5：新增 `server/lib/db/seed.dart` 与 `server/tool/seed.dart`（幂等创建 demo1/2/3、demo1↔demo2 双向好友与单聊会话）及 `server/test/seed_test.dart` 3 项，共 48 项通过；`docs/protocol.md` 对应 REST/WS 就绪状态改“已上线”并登记变更；`steps_server.md` A3 ✅；真实启动 + `curl.exe --noproxy "*"` 验证；`feat/A-server` 提交并推送；合并 `main` 待确认
