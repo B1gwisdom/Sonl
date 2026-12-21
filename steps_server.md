@@ -11,7 +11,7 @@
 |---|---|---|---|
 | A0 | M0 | 服务端骨架与健康检查 | ✅ 2026-12-21 |
 | A1 | M1 | 账号体系与 Token 鉴权 | ✅ 2026-12-21 |
-| A2 | M1 | WebSocket 网关与心跳 | ⏳ 待开始 |
+| A2 | M1 | WebSocket 网关与心跳 | ✅ 2026-12-21 |
 | A3 | M1 | 单聊消息路由与落库 | ⏳ 待开始 |
 | A4 | M2 | 群聊与成员管理 | ⏳ 待开始 |
 | A5 | M2 | 离线补拉与已读回执 | ⏳ 待开始 |
@@ -39,6 +39,7 @@
 
 ## A2 WebSocket 网关与心跳
 
+- 状态：✅ 2026-12-21（`frames.dart`、`connection_registry.dart`、`ws_gateway.dart`、`test/ws_test.dart` 13 项测试；`app.dart` 挂载 `/ws`；协议 WS 基础帧标为已上线；未合并 `main`，见 `steps.md` D1 追加记录）
 - 目标：`/ws` 端点握手，首帧 `auth` 校验 Token，维护 userId → 连接映射；20s 心跳超时清理。
 - 涉及文件：`server/lib/ws/ws_gateway.dart`、`server/lib/ws/connection_registry.dart`、`server/lib/ws/frames.dart`。
 - 完成判据：`wscat` 或 Dart 测试脚本可完成 auth 并收到 `auth.ok`；无效 Token 收 `err` 后断开；同一账号重复登录按策略踢旧连接；无 pong 的连接被回收。

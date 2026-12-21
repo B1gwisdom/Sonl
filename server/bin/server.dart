@@ -18,6 +18,7 @@ Future<void> main() async {
 
   Future<void> shutdown(ProcessSignal signal) async {
     print('Shutting down (${signal.toString()})...');
+    await app.dispose();
     await server.close(force: true);
     db.close();
     exit(0);
