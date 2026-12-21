@@ -9,6 +9,8 @@
 | 演示安排 | 2026-12-28、12-29，S104，按小组顺序演示并接受提问 |
 | 提交要求 | 2026-12-27（周日）前，报告电子版 + `flutter clean` 后源码压缩包，FTP `172.16.3.242`，账号 `upload_2907`，路径 `SW1005/教学班/` |
 
+> **阅读指引**：写代码不必通读本文件。范围/功能需求 → §3；非功能要求 → §4；页面清单与路由 → §5；分工边界 → §7；验收自查 → §9（AC-01~AC-30）；评分映射 → §2。
+
 ---
 
 ## 1. 项目概述
@@ -396,7 +398,7 @@ server/
 
 1. `app/` Flutter 客户端源码（`flutter clean` 后压缩）
 2. `server/` 服务端源码与启动脚本
-3. `docs/requirements.md`、`docs/protocol.md`、`development.md`
+3. `docs/requirements.md`、`docs/protocol.md`、`docs/development.md`
 4. `docs/report.md` 综合报告（项目实现与核心功能点 5 分 + 个人总结反思 5 分）
 5. release APK 与演示录屏备份
 6. 原创 Rive 资产（`.riv` + 工程/截图证据）

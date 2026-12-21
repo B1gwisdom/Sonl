@@ -29,23 +29,24 @@ Sonl 由 Flutter 客户端与自建 WebSocket 服务端组成：登录后可与�
 Sonl/
 ├─ app/            # Flutter 客户端（开发中）
 ├─ server/         # Dart WebSocket 服务端（开发中）
-├─ docs/           # 需求文档等
-├─ development.md  # 统一开发文档（架构 / 协议契约 / 规范）
-├─ timeline.md     # 逐日时间线与每日验收
-├─ steps.md        # 项目总览与进度索引
-├─ steps_server.md / steps_core.md / steps_chat.md / steps_extras.md
-└─ README.md
+├─ docs/           # 全部项目文档（入口、需求、协议、开发、步骤、排期、手册、归档）
+├─ README.md
+└─ LICENSE
 ```
 
 ## 文档导航
 
 | 文档 | 内容 |
 |---|---|
+| [docs/agent-context.md](docs/agent-context.md) | Agent/新人最小入口：当前状态、目录地图、任务路由表、常用命令 |
 | [docs/requirements.md](docs/requirements.md) | 需求文档：评分映射、功能/非功能需求、页面清单、验收清单 |
-| [development.md](development.md) | 开发文档：目录结构、启动方式、通信契约、边界、规范、排障 |
-| [timeline.md](timeline.md) | 逐日时间线：每日目标、分工、集成检查点、新手手册 |
-| [steps.md](steps.md) | 总览：阶段、分部索引、里程碑 |
-| steps_server / core / chat / extras | 四部分各自的可执行步骤清单 |
+| [docs/development.md](docs/development.md) | 开发文档：目录结构、启动方式、接口边界、规范、排障 |
+| [docs/protocol.md](docs/protocol.md) | 通信协议与数据模型（冻结，唯一真相源） |
+| [docs/plan.md](docs/plan.md) | 逐日排期与每日计划：每日目标、分工、集成检查点、兜底 |
+| [docs/handbook.md](docs/handbook.md) | 协作与演示手册：新手 Git 指南、砍需求顺序、演示脚本、答辩问答 |
+| [docs/steps.md](docs/steps.md) | 总览：阶段、分部索引、里程碑、当前计划 |
+| [docs/steps_server.md](docs/steps_server.md) / [docs/steps_core.md](docs/steps_core.md) / [docs/steps_chat.md](docs/steps_chat.md) / [docs/steps_extras.md](docs/steps_extras.md) | 四部分各自的可执行步骤清单 |
+| [docs/require.docx](docs/require.docx) | 课程期末考查方案原件 |
 
 ## 团队分工
 

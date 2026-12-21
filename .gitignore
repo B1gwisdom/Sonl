@@ -3,6 +3,9 @@
 # 会话记忆（本地私有，不入库）
 memory/
 
+# Agent 规则（仅本地，不入库）
+AGENTS.md
+
 # Flutter / Dart
 .dart_tool/
 .packages

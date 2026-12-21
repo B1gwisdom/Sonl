@@ -3,9 +3,9 @@
 | 项目 | 内容 |
 |---|---|
 | 适用项目 | Sonl — Flutter 即时通信软件（课程 SW1005 期末考查） |
-| 文档版本 | v0.2（2026-12-21；通信契约已冻结并拆出至 `docs/protocol.md` v1.0） |
+| 文档版本 | v0.3（2026-12-21；§5 契约去重为指向 `docs/protocol.md` 的入口，补全文档地图） |
 | 适用范围 | A/B/C/D 四部分共用，所有成员必读 |
-| 配套文档 | `docs/requirements.md`（要做什么）、`steps_server.md` / `steps_core.md` / `steps_chat.md` / `steps_extras.md`（各自怎么做） |
+| 配套文档 | `docs/requirements.md`（要做什么）、`docs/steps_server.md` / `docs/steps_core.md` / `docs/steps_chat.md` / `docs/steps_extras.md`（各自怎么做） |
 
 ---
 
@@ -15,14 +15,18 @@
 
 | 文档 | 回答的问题 | 谁维护 |
 |---|---|---|
+| `docs/agent-context.md` | Agent/新人最小入口：当前状态、目录、任务路由表、常用命令 | A |
 | `docs/requirements.md` | 做什么、评分怎么对、谁负责哪块 | 全员评审 |
-| `development.md`（本文） | 大家怎么一起做、约定是什么 | 全员，变更需在群内说明 |
-| `steps_server.md` | A 的 8 步执行清单 | A |
-| `steps_core.md` | B 的 8 步执行清单 | B |
-| `steps_chat.md` | C 的 8 步执行清单 | C |
-| `steps_extras.md` | D 的 8 步执行清单 | D |
-| `steps.md` | 总览与进度索引 | 队长（A） |
-| `docs/protocol.md` | 冻结后的协议与数据模型（Step 2 从第 5 节拆出） | A |
+| `docs/development.md`（本文） | 大家怎么一起做、约定是什么 | 全员，变更需在群内说明 |
+| `docs/steps_server.md` | A 的 8 步执行清单 | A |
+| `docs/steps_core.md` | B 的 8 步执行清单 | B |
+| `docs/steps_chat.md` | C 的 8 步执行清单 | C |
+| `docs/steps_extras.md` | D 的 8 步执行清单 | D |
+| `docs/steps.md` | 总览与进度索引 | 队长（A） |
+| `docs/protocol.md` | 冻结后的通信契约、数据模型与表结构（唯一真相源） | A |
+| `docs/plan.md` | 逐日排期与每日卡片（D1~D8） | 全员 |
+| `docs/handbook.md` | 新手 Git 指南、砍需求顺序、演示脚本与答辩问答 | 全员 |
+| `docs/archive/` | 已完成步骤与历史记录归档 | — |
 | `docs/report.md` | 课程综合报告 | D 汇总，全员供稿 |
 
 **为什么只有一份开发文档**：协议、目录、边界是四个人的公共契约，拆成四份必然漂移；答辩也按一个项目讲。个人差异放在各自的 steps 完成判据和报告的个人反思里。
@@ -72,11 +76,15 @@ Sonl/
 │  ├─ data/                          # 运行期 sonl.db（不入库）
 │  ├─ run.ps1                        # 一键启动
 │  └─ pubspec.yaml
-├─ docs/                             # 文档
-├─ steps.md  steps_server.md  steps_core.md  steps_chat.md  steps_extras.md
+├─ docs/                             # 全部项目文档
+│  ├─ agent-context.md  requirements.md  protocol.md
+│  ├─ docs/development.md  plan.md  handbook.md  docs/timeline.md
+│  ├─ docs/steps.md  docs/steps_server.md  docs/steps_core.md  docs/steps_chat.md  docs/steps_extras.md
+│  ├─ require.docx
+│  └─ archive/                       # 已完成步骤与历史记录
 ├─ memory/                           # 会话记忆（.gitignore 忽略）
 ├─ .gitignore
-└─ AGENTS.md
+└─ AGENTS.md                         # Agent 规则（本地保留，.gitignore 忽略）
 ```
 
 **目录归属原则**：见第 6 节。跨目录改动先在群里说一声。
@@ -178,92 +186,15 @@ abstract class MessageRepository {
 
 ---
 
-## 5. 通信契约（已冻结）
+## 5. 通信契约（已冻结，正文见协议文档）
 
-> **本节的草案 v0.1 已于 2026-12-21 冻结并拆出为 [`docs/protocol.md`](docs/protocol.md) v1.0。**
-> 以下内容仅作历史概览保留；字段、错误码、分页、幂等与推送细则一律以 `docs/protocol.md` 为准，任一方变更须升协议版本并通知全员。
+> **唯一真相源：[`protocol.md`](protocol.md) v1.0。** REST/WS 字段、校验规则、错误码与关闭码、分页/补拉/幂等语义、数据库表结构均以协议文档为准；本节不再保留副本，避免两处漂移。
 
-### 5.1 通用
-
-- 基址：`http://<host>:8080`；REST 前缀 `/api`；WebSocket `/ws`。
-- 鉴权：`Authorization: Bearer <token>`；WS 在连接后的首帧发送 `auth`。
-- 时间：Unix 毫秒（int）；ID：服务端生成用 `conv_` / `msg_` 前缀 + 随机串，客户端生成用 UUID v4。
-- REST 成功：`{ "data": ... }`；失败：`{ "code": "AUTH_INVALID", "message": "登录已过期" }`。
-
-### 5.2 REST 接口
-
-| 方法 | 路径 | 请求体 / 参数 | 返回 `data` |
-|---|---|---|---|
-| GET | `/api/health` | — | `{status, time, version}` |
-| POST | `/api/auth/register` | `{username, password, nickname}` | `{token, user}` |
-| POST | `/api/auth/login` | `{username, password}` | `{token, user}` |
-| GET | `/api/me` | — | `User` |
-| PATCH | `/api/me` | `{nickname?, avatar?, bio?}` | `User` |
-| GET | `/api/users/search?q=` | — | `User[]`（不含自己，标出是否已是好友） |
-| POST | `/api/friends/requests` | `{toUserId, message?}` | `FriendRequest` |
-| GET | `/api/friends/requests` | — | `{incoming: [...], outgoing: [...]}` |
-| POST | `/api/friends/requests/:id/accept` | — | `{friend: User, conversation: Conversation}` |
-| POST | `/api/friends/requests/:id/reject` | — | `{ok: true}` |
-| GET | `/api/friends` | — | `User[]`（含 `online`） |
-| DELETE | `/api/friends/:userId` | — | `{ok: true}` |
-| GET | `/api/conversations` | — | `Conversation[]`（含 `lastMessage`、`unread`、`lastSeq`） |
-| POST | `/api/conversations` | `{type, memberIds[], name?}` | `Conversation` |
-| GET | `/api/conversations/:id/messages?beforeSeq=&afterSeq=&limit=` | — | `Message[]`（升序返回） |
-| POST | `/api/conversations/:id/members` | `{userIds[]}` | `Conversation` |
-| DELETE | `/api/conversations/:id/members/:userId` | — | `{ok: true}`（退群/移除） |
-| POST | `/api/conversations/:id/read` | `{seq}` | `{ok: true}` |
-| GET | `/api/groups` | — | `Conversation[]`（type=group） |
-
-### 5.3 WebSocket 帧
-
-统一信封：`{ "t": "<type>", "id": "<可选请求id>", "ts": 1700000000000, "d": { ... } }`
-
-| 方向 | `t` | `d` | 说明 |
-|---|---|---|---|
-| C→S | `auth` | `{token}` | 连接后首帧，超时 5s 未认证断开 |
-| S→C | `auth.ok` | `{userId, serverTime}` | 鉴权成功，服务端可开始推送离线消息 |
-| S→C | `err` | `{code, message, refId?}` | 错误，`refId` 对应请求帧 `id` |
-| C→S / S→C | `ping` / `pong` | `{ts}` | 客户端 20s 发一次；60s 无任何帧判掉线 |
-| C→S | `msg.send` | `{clientMsgId, convId, type, content}` | type: `text` \| `image` \| `system` |
-| S→C | `msg.ack` | `{clientMsgId, msgId, convId, seq, createdAt}` | 仅回给发送者 |
-| S→C | `msg.new` | `{message}` | 推给会话内其他在线成员 |
-| C→S | `msg.read` | `{convId, seq}` | 已读进度 |
-| S→C | `msg.read` | `{convId, userId, seq}` | 广播已读 |
-| C→S / S→C | `typing` | `{convId, userId?, typing}` | 3s 自动过期 |
-| S→C | `presence` | `{userId, online, lastSeenAt}` | 上下线广播给好友 |
-| S→C | `friend.request` | `{request}` | 新好友申请 / 被同意提醒 |
-| S→C | `conversation.new` | `{conversation}` | 被拉入新会话/群 |
-
-`Message` 结构：`{id, convId, senderId, seq, type, content, clientMsgId, createdAt, readSeq?}`。
-
-### 5.4 错误码
-
-| code | 含义 | 客户端处理 |
-|---|---|---|
-| `AUTH_INVALID` | Token 失效/缺失 | 清本地登录态，跳登录页 |
-| `AUTH_BAD_CREDENTIAL` | 账号或口令错误 | 表单内提示 |
-| `USER_EXISTS` | 用户名已占用 | 注册页提示 |
-| `FORBIDDEN` | 非会话成员 / 无权限 | 提示并返回上一页 |
-| `NOT_FOUND` | 资源不存在 | 提示并刷新列表 |
-| `VALIDATION_ERROR` | 参数不合法 | 提示具体字段 |
-| `INTERNAL` | 服务端异常 | 通用错误提示 + 可重试 |
-
-### 5.5 数据库表（SQLite）
-
-```sql
-users(id TEXT PK, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, salt TEXT NOT NULL,
-      nickname TEXT NOT NULL, avatar TEXT, bio TEXT, created_at INTEGER, last_seen_at INTEGER)
-friend_requests(id TEXT PK, from_id TEXT, to_id TEXT, status TEXT, message TEXT, created_at INTEGER)
-friendships(user_id TEXT, friend_id TEXT, created_at INTEGER, PRIMARY KEY(user_id, friend_id))
-conversations(id TEXT PK, type TEXT, name TEXT, avatar TEXT, owner_id TEXT, last_msg_at INTEGER, created_at INTEGER)
-conversation_members(conv_id TEXT, user_id TEXT, role TEXT, joined_at INTEGER, last_read_seq INTEGER DEFAULT 0,
-      PRIMARY KEY(conv_id, user_id))
-messages(id TEXT PK, conv_id TEXT, sender_id TEXT, seq INTEGER, type TEXT, content TEXT,
-      client_msg_id TEXT UNIQUE, created_at INTEGER)
--- 索引：messages(conv_id, seq) / messages(conv_id, created_at) / conversation_members(user_id)
-```
-
-客户端本地库 `messages_local` 与 `conversations_local` 复用同一结构，额外加 `status`（sending/sent/failed）与 `sync_state` 两列；`client_msg_id` 作为唯一键做去重。
+- 基址：`http://<host>:8080`，REST 前缀 `/api`；WebSocket 端点 `/ws`。
+- 鉴权：REST 用 `Authorization: Bearer <token>`；WS 连接后首帧必须发送 `auth`。
+- 统一信封：REST 成功 `{ "data": ... }` / 失败 `{ "code": "...", "message": "..." }`；WS 帧 `{ "t": "...", "id": "...", "ts": 1700000000000, "d": { ... } }`。
+- 变更流程：群里说明 → A 更新 `docs/protocol.md` 并升版本号 → 通知全员 → 再改代码。
+- 客户端本地表约定的位置：`docs/protocol.md` §6（`messages_local` / `conversations_local` 复用服务端表结构，额外加 `status` 与 `sync_state`）。
 
 ---
 
@@ -340,7 +271,7 @@ flutter build apk --release --dart-define=API_BASE=http://192.168.1.23:8080
 ```powershell
 # 源码压缩：先 flutter clean，保证不含 build/.dart_tool
 cd app; flutter clean; cd ..
-Compress-Archive -Path app,server,docs,steps*.md,development.md,.gitignore -DestinationPath Sonl_src.zip
+Compress-Archive -Path app,server,docs,README.md,LICENSE,.gitignore -DestinationPath Sonl_src.zip
 ```
 
 - 上传：FTP `172.16.3.242`，账号/目录 `upload_2907/upload_2907`，路径 `SW1005/教学班/`；报告单独一份文档（`docs/report.md` 导出 Word/PDF）。
@@ -388,3 +319,4 @@ Compress-Archive -Path app,server,docs,steps*.md,development.md,.gitignore -Dest
 |---|---|---|---|
 | v0.1 | 2026-12-21 | 初稿：结构、环境、契约草案、边界、规范、发布、排障 | 全员草案 |
 | v0.2 | 2026-12-21 | 通信契约冻结为 `docs/protocol.md` v1.0；第 5 节改为指向协议文档 | A |
+| v0.3 | 2026-12-21 | §5 去重为指向协议文档的入口；§5.5 客户端本地表约定移入 `docs/protocol.md` §6；文档地图补 `agent-context.md` / `plan.md` / `handbook.md` / `archive/` | A |

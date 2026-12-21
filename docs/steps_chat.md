@@ -5,6 +5,8 @@
 > 技术栈：Flutter + Riverpod（StateNotifier/AsyncNotifier）+ web_socket_channel + flutter_local_notifications
 > 覆盖评分：私聊群聊与消息提示 10 分、及时通信（客户端侧）。
 
+> **阅读指引**：仅负责 C 部分时读本文件 + `docs/protocol.md` §4 + `docs/development.md` §4.2；查当前任务看「步骤总览」。
+
 ## 步骤总览
 
 | Step | 对应阶段 | 内容 | 状态 |

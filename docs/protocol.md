@@ -5,7 +5,7 @@
 | 文档版本 | **v1.0（冻结）** |
 | 冻结日期 | 2026-12-21（D1） |
 | 适用范围 | A（服务端）/ B（框架与账号）/ C（聊天核心）/ D（记录搜索）共用 |
-| 来源 | 由 `development.md` 第 5 节草案 v0.1 拆出并明确化 |
+| 来源 | 由 `docs/development.md` 第 5 节草案 v0.1 拆出并明确化 |
 | 维护人 | A；任何字段变更须在群内说明、升版本号并通知全员 |
 
 **就绪状态图例**
@@ -17,6 +17,8 @@
 | 联调通过 | 客户端已对接验证通过 |
 
 > 每次实现或联调完成后，由 A 更新下表中对应行的“就绪状态”列，并在文末变更记录登记。
+
+> **阅读指引**：对接 REST/WS 先读 §1 + 对应 §3/§4 行；数据结构看 §2；排序/补拉/去重看 §5；表结构看 §6。协议已冻结，任何改动须 A 升版本并通知全员。
 
 ---
 
@@ -415,7 +417,7 @@ CREATE INDEX IF NOT EXISTS idx_friend_requests_from_status ON friend_requests(fr
 
 - 单连接访问 SQLite；写操作使用事务；`WAL` 模式开启。
 - `messages.seq` 的分配与插入必须在同一事务内完成（`BEGIN IMMEDIATE`），保证同会话单调递增不重复。
-- 客户端本地表复用 `messages_local` / `conversations_local`，额外加 `status`（sending/sent/failed）与 `sync_state`；`client_msg_id` 唯一键去重（见 `development.md` §5.5）。
+- 客户端本地表 `messages_local` / `conversations_local` 复用服务端 `messages` / `conversations` 结构，额外增加 `status`（sending/sent/failed）与 `sync_state` 两列；`client_msg_id` 作为唯一键去重（见 `docs/development.md` §4.2 与本文件 §6 表结构）。
 
 ---
 
@@ -430,7 +432,8 @@ CREATE INDEX IF NOT EXISTS idx_friend_requests_from_status ON friend_requests(fr
 
 | 版本 | 日期 | 变更 | 说明 |
 |---|---|---|---|
-| v0.1 | 2026-12-21 | 草案 | `development.md` 第 5 节 |
+| v0.1 | 2026-12-21 | 草案 | `docs/development.md` 第 5 节 |
 | v1.0 | 2026-12-21 | 冻结 | 拆出独立协议；补齐数据模型完整字段、校验规则、错误码与 WS 关闭码、分页/补拉语义、单连接替换策略、幂等 `msg.send` 流程、好友/会话接口细则、就绪状态列 |
 | v1.0 | 2026-12-21 | 状态更新（无协议变更） | A2 上线：WS `auth` / `auth.ok` / `err` / `ping` / `pong` / `presence` 就绪状态改为“已上线” |
 | v1.0 | 2026-12-21 | 状态更新（无协议变更） | A3 上线（提前 D2）：REST `GET /api/conversations`、`GET /api/conversations/:id/messages` 与 WS `msg.send` / `msg.ack` / `msg.new` 就绪状态改为“已上线” |
+| v1.0 | 2026-12-21 | 引用修正（无协议变更） | 客户端本地表约定并入本文 §6，旧引用 `docs/development.md §5.5` 移除 |

@@ -5,6 +5,8 @@
 > 技术栈：Dart + `shelf` / `shelf_router` / `shelf_web_socket` / `sqlite3` / `dart_jsonwebtoken`
 > 覆盖评分：及时通信 10 分；并为「私聊群聊 10 分」「安卓部署 10 分」提供底座。
 
+> **阅读指引**：仅负责 A 部分时读本文件 + `docs/protocol.md`；查当前任务看「步骤总览」对应 Step；接口字段以协议为准；已完成明细见 `docs/archive/steps-2026-12-21.md`。
+
 ## 步骤总览
 
 | Step | 对应阶段 | 内容 | 状态 |
@@ -39,7 +41,7 @@
 
 ## A2 WebSocket 网关与心跳
 
-- 状态：✅ 2026-12-21（`frames.dart`、`connection_registry.dart`、`ws_gateway.dart`、`test/ws_test.dart` 13 项测试；`app.dart` 挂载 `/ws`；协议 WS 基础帧标为已上线；未合并 `main`，见 `steps.md` D1 追加记录）
+- 状态：✅ 2026-12-21（`frames.dart`、`connection_registry.dart`、`ws_gateway.dart`、`test/ws_test.dart` 13 项测试；`app.dart` 挂载 `/ws`；协议 WS 基础帧标为已上线；未合并 `main`，见 `docs/steps.md` D1 追加记录）
 - 目标：`/ws` 端点握手，首帧 `auth` 校验 Token，维护 userId → 连接映射；20s 心跳超时清理。
 - 涉及文件：`server/lib/ws/ws_gateway.dart`、`server/lib/ws/connection_registry.dart`、`server/lib/ws/frames.dart`。
 - 完成判据：`wscat` 或 Dart 测试脚本可完成 auth 并收到 `auth.ok`；无效 Token 收 `err` 后断开；同一账号重复登录按策略踢旧连接；无 pong 的连接被回收。
@@ -73,7 +75,7 @@
 
 ## A3b 好友关系 REST 与 `friend.request` 推送（D3）
 
-> 说明：接口在 `docs/protocol.md` v1.0 中已冻结，`timeline.md` 将实现排在 D3，本小节补录以便追踪。
+> 说明：接口在 `docs/protocol.md` v1.0 中已冻结，`docs/plan.md` 将实现排在 D3，本小节补录以便追踪。
 
 - 目标：用户搜索、好友申请（发送/列表/同意/拒绝）、好友列表（含在线状态）、删除好友；申请与结果通过 WS `friend.request` 实时推送。
 - 涉及文件：`server/lib/rest/friend_routes.dart`、`server/lib/services/friend_service.dart`、`server/lib/ws/handlers/friend_handler.dart`。

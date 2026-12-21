@@ -5,6 +5,8 @@
 > 技术栈：Flutter 3.x + Riverpod + go_router + dio + shared_preferences
 > 覆盖评分：页面 10 分、样式 10 分（主责）。
 
+> **阅读指引**：仅负责 B 部分时读本文件 + `docs/development.md` §2/§4.2/§6；跨部分接口见 `docs/protocol.md`；查当前任务看「步骤总览」。
+
 ## 步骤总览
 
 | Step | 对应阶段 | 内容 | 状态 |

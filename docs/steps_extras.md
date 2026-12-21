@@ -5,6 +5,8 @@
 > 技术栈：sqflite + Rive Editor（`.riv`）+ Flutter Rive runtime + Android release 打包
 > 覆盖评分：记录搜索 10 分、Rive 10 分、安卓部署 10 分、报告 10 分。
 
+> **阅读指引**：仅负责 D 部分时读本文件 + `docs/requirements.md` §9（AC 清单）与 `docs/development.md` §8；Rive/安卓/报告细节按 Step 查。
+
 ## 步骤总览
 
 | Step | 对应阶段 | 内容 | 状态 |
