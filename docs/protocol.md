@@ -212,9 +212,9 @@ WS 专用错误码（通过 `err` 帧下发）：
 | POST | `/api/friends/requests/:id/reject` | 是 | — | `{ok: true}` | `NOT_FOUND`、`FORBIDDEN`、`VALIDATION_ERROR` | 未开始 |
 | GET | `/api/friends` | 是 | — | `User[]`（含 `online`） | `AUTH_INVALID` | 未开始 |
 | DELETE | `/api/friends/:userId` | 是 | — | `{ok: true}` | `NOT_FOUND` | 未开始 |
-| GET | `/api/conversations` | 是 | — | `Conversation[]` | `AUTH_INVALID` | 未开始 |
+| GET | `/api/conversations` | 是 | — | `Conversation[]` | `AUTH_INVALID` | 已上线 |
 | POST | `/api/conversations` | 是 | `{type, memberIds[], name?}` | `Conversation` | `VALIDATION_ERROR`、`FORBIDDEN`、`NOT_FOUND` | 未开始 |
-| GET | `/api/conversations/:id/messages` | 是 | `beforeSeq?`、`afterSeq?`、`limit?` | `Message[]`（`seq` 升序） | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 未开始 |
+| GET | `/api/conversations/:id/messages` | 是 | `beforeSeq?`、`afterSeq?`、`limit?` | `Message[]`（`seq` 升序） | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 已上线 |
 | POST | `/api/conversations/:id/members` | 是 | `{userIds[]}` | `Conversation` | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 未开始 |
 | DELETE | `/api/conversations/:id/members/:userId` | 是 | — | `{ok: true}` | `FORBIDDEN`、`NOT_FOUND` | 未开始 |
 | POST | `/api/conversations/:id/read` | 是 | `{seq}` | `{ok: true}` | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 未开始 |
@@ -280,9 +280,9 @@ WS 专用错误码（通过 `err` 帧下发）：
 | S→C | `err` | `{code, message, refId?}` | 错误；`refId` 为请求帧 `id` | 已上线 |
 | C→S | `ping` | `{ts}` | 客户端每 20 秒发送一次 | 已上线 |
 | S→C | `pong` | `{ts}` | 原样回传 `ts` | 已上线 |
-| C→S | `msg.send` | `{clientMsgId, convId, type, content}` | 发送消息 | 未开始 |
-| S→C | `msg.ack` | `{clientMsgId, msgId, convId, seq, createdAt}` | 仅回给发送者 | 未开始 |
-| S→C | `msg.new` | `{message: Message}` | 推给会话内其他在线成员 | 未开始 |
+| C→S | `msg.send` | `{clientMsgId, convId, type, content}` | 发送消息 | 已上线 |
+| S→C | `msg.ack` | `{clientMsgId, msgId, convId, seq, createdAt}` | 仅回给发送者 | 已上线 |
+| S→C | `msg.new` | `{message: Message}` | 推给会话内其他在线成员 | 已上线 |
 | C→S | `msg.read` | `{convId, seq}` | 已读进度上报 | 未开始 |
 | S→C | `msg.read` | `{convId, userId, seq}` | 广播给其他在线成员 | 未开始 |
 | C→S | `typing` | `{convId, typing}` | 输入中状态 | 未开始 |
@@ -433,3 +433,4 @@ CREATE INDEX IF NOT EXISTS idx_friend_requests_from_status ON friend_requests(fr
 | v0.1 | 2026-12-21 | 草案 | `development.md` 第 5 节 |
 | v1.0 | 2026-12-21 | 冻结 | 拆出独立协议；补齐数据模型完整字段、校验规则、错误码与 WS 关闭码、分页/补拉语义、单连接替换策略、幂等 `msg.send` 流程、好友/会话接口细则、就绪状态列 |
 | v1.0 | 2026-12-21 | 状态更新（无协议变更） | A2 上线：WS `auth` / `auth.ok` / `err` / `ping` / `pong` / `presence` 就绪状态改为“已上线” |
+| v1.0 | 2026-12-21 | 状态更新（无协议变更） | A3 上线（提前 D2）：REST `GET /api/conversations`、`GET /api/conversations/:id/messages` 与 WS `msg.send` / `msg.ack` / `msg.new` 就绪状态改为“已上线” |
