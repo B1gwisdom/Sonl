@@ -9,18 +9,39 @@ import 'middleware/error_middleware.dart';
 import 'rest/auth_routes.dart';
 import 'rest/user_routes.dart';
 import 'services/auth_service.dart';
+import 'ws/connection_registry.dart';
+import 'ws/ws_gateway.dart';
 
 /// 服务端装配根：创建服务、注册 REST / WS 路由与全局中间件。
 class SonlApp {
-  SonlApp({required this.config, required this.db});
+  SonlApp({
+    required this.config,
+    required this.db,
+    this.wsOptions = const WsGatewayOptions(),
+  }) {
+    _buildHandler();
+  }
 
   final ServerConfig config;
   final Database db;
+  final WsGatewayOptions wsOptions;
 
-  late final Handler handler = _buildHandler();
+  final ConnectionRegistry registry = ConnectionRegistry();
+  late final WsGateway wsGateway;
+  late final Handler handler;
 
   Handler _buildHandler() {
-    final authService = AuthService(db: db, config: config);
+    final authService = AuthService(
+      db: db,
+      config: config,
+      isOnline: registry.isOnline,
+    );
+    wsGateway = WsGateway(
+      db: db,
+      authService: authService,
+      registry: registry,
+      options: wsOptions,
+    );
     final authRoutes = AuthRoutes(authService);
     final userRoutes = UserRoutes(authService);
     final protected = Pipeline().addMiddleware(requireAuth(authService));
@@ -31,12 +52,17 @@ class SonlApp {
       ..post('/api/auth/login', authRoutes.login)
       ..get('/api/me', protected.addHandler(userRoutes.getMe))
       ..patch('/api/me', protected.addHandler(userRoutes.updateMe))
+      ..get('/ws', wsGateway.handler)
       ..all('/<ignored|.*>', _notFound);
 
-    return const Pipeline()
+    handler = const Pipeline()
         .addMiddleware(errorMiddleware())
         .addHandler(router.call);
+    return handler;
   }
+
+  /// 停止 WS 网关的后台定时器并关闭在线连接（测试/进程退出时调用）。
+  Future<void> dispose() => wsGateway.dispose();
 
   Response _health(Request request) {
     return jsonOk({

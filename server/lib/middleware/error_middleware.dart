@@ -11,6 +11,9 @@ Middleware errorMiddleware() {
     return (Request request) async {
       try {
         return await innerHandler(request);
+      } on HijackException {
+        // WebSocket 升级会用 HijackException 做控制流，必须继续向上抛给 shelf_io。
+        rethrow;
       } on ApiException catch (error) {
         return jsonError(error.code, error.message, status: error.status);
       } catch (error, stackTrace) {

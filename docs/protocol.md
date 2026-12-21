@@ -275,11 +275,11 @@ WS 专用错误码（通过 `err` 帧下发）：
 
 | 方向 | `t` | `d` | 说明 | 就绪状态 |
 |---|---|---|---|---|
-| C→S | `auth` | `{token}` | 连接后首帧，5 秒内未认证断开 | 未开始 |
-| S→C | `auth.ok` | `{userId, serverTime}` | 鉴权成功 | 未开始 |
-| S→C | `err` | `{code, message, refId?}` | 错误；`refId` 为请求帧 `id` | 未开始 |
-| C→S | `ping` | `{ts}` | 客户端每 20 秒发送一次 | 未开始 |
-| S→C | `pong` | `{ts}` | 原样回传 `ts` | 未开始 |
+| C→S | `auth` | `{token}` | 连接后首帧，5 秒内未认证断开 | 已上线 |
+| S→C | `auth.ok` | `{userId, serverTime}` | 鉴权成功 | 已上线 |
+| S→C | `err` | `{code, message, refId?}` | 错误；`refId` 为请求帧 `id` | 已上线 |
+| C→S | `ping` | `{ts}` | 客户端每 20 秒发送一次 | 已上线 |
+| S→C | `pong` | `{ts}` | 原样回传 `ts` | 已上线 |
 | C→S | `msg.send` | `{clientMsgId, convId, type, content}` | 发送消息 | 未开始 |
 | S→C | `msg.ack` | `{clientMsgId, msgId, convId, seq, createdAt}` | 仅回给发送者 | 未开始 |
 | S→C | `msg.new` | `{message: Message}` | 推给会话内其他在线成员 | 未开始 |
@@ -287,7 +287,7 @@ WS 专用错误码（通过 `err` 帧下发）：
 | S→C | `msg.read` | `{convId, userId, seq}` | 广播给其他在线成员 | 未开始 |
 | C→S | `typing` | `{convId, typing}` | 输入中状态 | 未开始 |
 | S→C | `typing` | `{convId, userId, typing}` | 广播给其他在线成员 | 未开始 |
-| S→C | `presence` | `{userId, online, lastSeenAt}` | 上下线广播给好友 | 未开始 |
+| S→C | `presence` | `{userId, online, lastSeenAt}` | 上下线广播给好友 | 已上线 |
 | S→C | `friend.request` | `{request: FriendRequest, conversation?: Conversation}` | 新申请推给被申请人；同意/拒绝推给申请人 | 未开始 |
 | S→C | `conversation.new` | `{conversation: Conversation}` | 被拉入新会话/群，或单聊首次创建 | 未开始 |
 
@@ -432,3 +432,4 @@ CREATE INDEX IF NOT EXISTS idx_friend_requests_from_status ON friend_requests(fr
 |---|---|---|---|
 | v0.1 | 2026-12-21 | 草案 | `development.md` 第 5 节 |
 | v1.0 | 2026-12-21 | 冻结 | 拆出独立协议；补齐数据模型完整字段、校验规则、错误码与 WS 关闭码、分页/补拉语义、单连接替换策略、幂等 `msg.send` 流程、好友/会话接口细则、就绪状态列 |
+| v1.0 | 2026-12-21 | 状态更新（无协议变更） | A2 上线：WS `auth` / `auth.ok` / `err` / `ping` / `pong` / `presence` 就绪状态改为“已上线” |
