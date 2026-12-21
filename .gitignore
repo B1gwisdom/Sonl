@@ -1,0 +1,53 @@
+# Sonl 项目忽略规则
+
+# 会话记忆（本地私有，不入库）
+memory/
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.vscode/
+coverage/
+
+# Android
+app/android/.gradle/
+app/android/local.properties
+app/android/key.properties
+app/android/app/release/
+*.jks
+*.keystore
+
+# iOS / macOS（本项目不涉及，留作兜底）
+app/ios/Pods/
+app/ios/.symlinks/
+app/macos/Pods/
+
+# 服务端运行数据
+server/data/*.db
+server/data/*.db-journal
+server/data/*.db-wal
+server/data/*.db-shm
+server/data/backup/
+
+# 构建与提交产物
+*.apk
+*.aab
+*.zip
+*.tar.gz
+
+# 环境与密钥
+.env
+.env.*
+*.pem
+
+# 系统与编辑器
+Thumbs.db
+.DS_Store
+desktop.ini
+*.log
