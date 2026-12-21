@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 适用项目 | Sonl — Flutter 即时通信软件（课程 SW1005 期末考查） |
-| 文档版本 | v0.1（草案，2026-12-21） |
+| 文档版本 | v0.2（2026-12-21；通信契约已冻结并拆出至 `docs/protocol.md` v1.0） |
 | 适用范围 | A/B/C/D 四部分共用，所有成员必读 |
 | 配套文档 | `docs/requirements.md`（要做什么）、`steps_server.md` / `steps_core.md` / `steps_chat.md` / `steps_extras.md`（各自怎么做） |
 
@@ -178,7 +178,10 @@ abstract class MessageRepository {
 
 ---
 
-## 5. 通信契约（草案 v0.1，Step 2 冻结后拆到 `docs/protocol.md`）
+## 5. 通信契约（已冻结）
+
+> **本节的草案 v0.1 已于 2026-12-21 冻结并拆出为 [`docs/protocol.md`](docs/protocol.md) v1.0。**
+> 以下内容仅作历史概览保留；字段、错误码、分页、幂等与推送细则一律以 `docs/protocol.md` 为准，任一方变更须升协议版本并通知全员。
 
 ### 5.1 通用
 
@@ -384,3 +387,4 @@ Compress-Archive -Path app,server,docs,steps*.md,development.md,.gitignore -Dest
 | 版本 | 日期 | 变更 | 提出人 |
 |---|---|---|---|
 | v0.1 | 2026-12-21 | 初稿：结构、环境、契约草案、边界、规范、发布、排障 | 全员草案 |
+| v0.2 | 2026-12-21 | 通信契约冻结为 `docs/protocol.md` v1.0；第 5 节改为指向协议文档 | A |

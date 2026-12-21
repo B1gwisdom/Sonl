@@ -19,6 +19,42 @@
 
 > 本文件只保留总览与索引，不重复各步细节；每一步的"目标 / 涉及文件 / 完成判据"看对应分部文件。逐日任务与评分进度看 `timeline.md`。
 
+## 本次执行清单（D1 · 2026-12-21 · A）
+
+> 状态图例：`✅ YYYY-MM-DD` 已完成｜`⏳ 待开始`｜`🚧 进行中`｜`❌ 已阻塞（原因）`
+> 当天总目标：完成 Step 3 协议冻结（G0）→ A0 服务端骨架 → 尽量 A1 账号鉴权（G1）。
+
+| Step | 对应阶段 | 内容 | 状态 |
+|---|---|---|---|
+| 3 | M0 | 冻结协议并拆出 `docs/protocol.md` | ✅ 2026-12-21（待发群已读） |
+| 4.1 | M0 / A0 | 服务端骨架与健康检查 | ✅ 2026-12-21 |
+| 4.2 | M1 / A1 | 账号注册登录与 Token 鉴权 | ✅ 2026-12-21 |
+| 4.3 | M1 / A2 | WS 网关 auth 与心跳（时间富余再做） | ⏳ 待开始（可选） |
+
+### Step 3 — 冻结协议与数据模型（G0）
+
+- 做什么：从 `development.md` 第 5 节拆出 `docs/protocol.md` v1.0，补齐完整 JSON 字段、校验规则、分页规则、单连接策略；每个接口/帧加“就绪状态”列。
+- 涉及文件：新增 `docs/protocol.md`；更新 `development.md`（§5 指向协议）；`steps.md`、`steps_server.md` 状态。
+- 完成判据：协议文档自洽可联调；展示给用户确认后发群，全员回复“已读”。
+
+### Step 4.1 — A0 服务端骨架与健康检查
+
+- 做什么：建立 `server/` Dart 工程；`GET /api/health` 返回 200 JSON；建表 SQL 幂等；监听 `0.0.0.0:8080` 并打印地址。
+- 涉及文件：`server/pubspec.yaml`、`server/bin/server.dart`、`server/lib/app.dart`、`server/lib/config.dart`、`server/lib/db/schema.dart`、`server/analysis_options.yaml`、`server/test/health_test.dart`。
+- 完成判据：`dart analyze` 无 error；`dart test` 通过；启动后 `curl http://localhost:8080/api/health` 返回 200；重复初始化数据库不报错。
+
+### Step 4.2 — A1 账号体系与 Token 鉴权（G1）
+
+- 做什么：注册、登录、获取/修改个人资料；口令加盐哈希；JWT 7 天有效；统一响应/错误码。
+- 涉及文件：`server/lib/models/user.dart`、`server/lib/services/auth_service.dart`、`server/lib/rest/auth_routes.dart`、`server/lib/rest/user_routes.dart`、`server/lib/middleware/`、`server/test/auth_test.dart`。
+- 完成判据：重名注册 409；错误口令 401；无 Token 访问 `/api/me` 401；带 Token 成功；`users` 表口令非明文；`dart test` 通过；协议就绪状态更新。
+
+### Step 4.3 — A2 WS 网关与心跳（可选，原排 D2）
+
+- 做什么：`/ws` 握手、首帧 `auth`、`auth.ok`、20s 心跳与超时清理、重复登录踢旧连接。
+- 涉及文件：`server/lib/ws/ws_gateway.dart`、`server/lib/ws/connection_registry.dart`、`server/lib/ws/frames.dart`、`server/test/ws_test.dart`。
+- 完成判据：测试脚本可完成 auth 并收到 `auth.ok`；无效 Token 收 `err` 后断开。
+
 ## 步骤总览
 
 | Step | 对应阶段 | 内容 | 状态 |
@@ -26,8 +62,8 @@
 | 0 | M0 | 选型确认与文档体系建立 | ✅ 2026-12-21 |
 | 1 | M0 | 需求文档 `docs/requirements.md` | ✅ 2026-12-21 |
 | 2 | M0 | 统一开发文档 + 契约草案 | ✅ 2026-12-21（草案 v0.1） |
-| 3 | M0 | 冻结协议与数据模型（拆出 `docs/protocol.md`） | ⏳ 待开始 |
-| 4 | M1 | 服务端账号 + WS 单聊链路（A0 ~ A3） | ⏳ 待开始 |
+| 3 | M0 | 冻结协议与数据模型（拆出 `docs/protocol.md`） | ✅ 2026-12-21（待发群已读） |
+| 4 | M1 | 服务端账号 + WS 单聊链路（A0 ~ A3） | 🚧 进行中（A0/A1 已上线） |
 | 5 | M1 | 客户端骨架 + 登录 + 列表页（B0 ~ B5、C0 ~ C2） | ⏳ 待开始 |
 | 6 | M2 | 群聊 + 未读提示 + 本地记录搜索（A4 ~ A5、C3 ~ C5、D0 ~ D2） | ⏳ 待开始 |
 | 7 | M2 | 原创 Rive 资产与集成（D3 ~ D4） | ⏳ 待开始 |
@@ -67,4 +103,10 @@
 - ✅ 写入 `timeline.md`（逐日时间线 D1~D8）
 - ✅ 改造 `steps.md` 为总览索引
 - ✅ 初始化 `memory/2026-12-21.md` 与 `memory/index.md`
-- 未开始：任何源码（`app/`、`server/` 均未创建）；Step 3 起待确认后推进
+
+### D1 开发记录（2026-12-21，分支 `feat/A-server`）
+
+- ✅ Step 3：新增 `docs/protocol.md` v1.0（冻结）；`development.md` §5 改为指向协议（v0.2）；`steps_server.md` 补录 A3b 好友关系 REST 小节
+- ✅ A0：`server/` 骨架（`config.dart`、`app.dart`、`bin/server.dart`、`db/schema.dart`、`db/database.dart`、`http/api_response.dart`）；health 返回 200；建表幂等
+- ✅ A1：注册/登录/`GET /api/me`/`PATCH /api/me`；PBKDF2-HMAC-SHA256 加盐哈希；JWT HS256 7 天；统一错误信封与鉴权中间件；`dart analyze` 0 issue，`dart test` 15 项通过，真实启动 curl 验证通过
+- ⏳ 待办：A2 WS 网关（原排 D2，可选提前）；协议待用户发群并收“已读”；`main` 尚未合并，待晚间集成
