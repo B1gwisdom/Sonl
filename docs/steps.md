@@ -134,9 +134,69 @@
 
 ---
 
+## D3 开发（A 部分，2026-12-22 执行）
+
+> 范围：D3（12/23）A 部分——A3b 好友 REST、A4 群聊与成员管理、A5 离线补拉与已读回执、seed 扩展。分支 `feat/A-server`，完成后合并回 `main`。用户确认：`typing` 不做；seed 历史消息总计 50 条且预留扩容方式；记忆按规则追加（不优化）。
+
+### 步骤总览
+
+| Step | 对应阶段 | 内容 | 状态 |
+|---|---|---|---|
+| 18 | D3 | A3b 好友服务与 REST 及推送 | ✅ 2026-12-22 |
+| 19 | D3 | A4 建群/成员 REST 与推送 | ✅ 2026-12-22 |
+| 20 | D3 | A5 已读回执与补拉确认 | ✅ 2026-12-22 |
+| 21 | D3 | 扩展 seed 演示数据 | ✅ 2026-12-22 |
+| 22 | D3 | 新增测试与协议状态更新 | ✅ 2026-12-22 |
+| 23 | D3 | 文档/记忆更新与提交合并 | ✅ 2026-12-22 |
+
+### Step 18 — A3b 好友服务与 REST 及推送
+
+- 目标：实现 `GET /api/users/search`、`POST/GET /api/friends/requests`、`POST /api/friends/requests/:id/accept|reject`、`GET /api/friends`、`DELETE /api/friends/:userId`；新申请/同意/拒绝按协议推送 `friend.request`（删除不推送）。
+- 涉及文件：新增 `server/lib/models/friend_request.dart`、`server/lib/services/friend_service.dart`、`server/lib/rest/friend_routes.dart`；修改 `server/lib/app.dart`、`server/lib/services/conversation_service.dart`（如需辅助方法）。
+- 完成判据：协议 §3.4 全部规则（搜索排除自己/最多 20/`isFriend`、申请各类校验与幂等、同意事务与单聊复用/新建、拒绝、好友列表排序、删好友保留会话且单聊发消息被拒）实现；`dart analyze` 无错误。
+
+### Step 19 — A4 建群/成员 REST 与推送
+
+- 目标：实现 `POST /api/conversations`（单聊/群聊）、`GET /api/groups`、`POST /api/conversations/:id/members`、`DELETE /api/conversations/:id/members/:userId`；建群/拉人与单聊首次创建推送 `conversation.new`；群消息扇出复用现有 `recipientIds`。
+- 涉及文件：新增 `server/lib/services/group_service.dart`、`server/lib/rest/group_routes.dart`；修改 `server/lib/services/conversation_service.dart`、`server/lib/rest/conversation_routes.dart`、`server/lib/app.dart`。
+- 完成判据：协议 §3.5 会话创建与成员规则（好友校验、成员数、去重、`last_read_seq` 初始化、群主转移、权限 403/404/400）实现；`conversation.new` 推送对象与时机正确；`dart analyze` 无错误。
+
+### Step 20 — A5 已读回执与补拉确认
+
+- 目标：实现 `POST /api/conversations/:id/read` 与 WS `msg.read`（C→S），`last_read_seq` 取 `min(seq,lastSeq)` 与旧值最大、单调不回退，并向其他在线成员广播 `msg.read`；确认 `afterSeq` 补拉语义已有实现且测试覆盖。
+- 涉及文件：新增 `server/lib/ws/handlers/read_handler.dart`；修改 `server/lib/services/conversation_service.dart`、`server/lib/rest/conversation_routes.dart`、`server/lib/ws/ws_gateway.dart`、`server/lib/app.dart`。
+- 完成判据：已读更新与广播正确、非法参数/权限返回对应错误；`afterSeq` 补拉不重复语义确认；`dart analyze` 无错误。
+
+### Step 21 — 扩展 seed 演示数据
+
+- 目标：seed 补齐 `demo1`/`demo2`/`demo3` 三人互为好友、1 个三人群、总计 50 条历史消息（群 20 + 单聊各 10），预留按配置/参数扩容条数的能力；全程幂等。
+- 涉及文件：`server/lib/db/seed.dart`、`server/tool/seed.dart`、`server/test/seed_test.dart`。
+- 完成判据：首次执行生成 3 用户、6 条好友关系（三人两两双向）、1 群 + 3 单聊、共 50 条消息；重复执行不新增记录、ID 不变；`dart analyze` 无错误。
+
+### Step 22 — 新增测试与协议状态更新
+
+- 目标：新增好友/群聊/已读/推送/seed 测试，补充 WS `msg.read` 与 `friend.request`/`conversation.new` 用例；更新 `docs/protocol.md` 对应就绪状态与变更记录（字段不变、不升版本号）。
+- 涉及文件：新增 `server/test/friend_test.dart`、`server/test/group_test.dart`、`server/test/read_test.dart`；修改 `docs/protocol.md`；按需调整现有测试。
+- 完成判据：`dart analyze` 0 issue；`dart test` 全部通过；协议就绪状态与实现一致。
+
+### Step 23 — 文档/记忆更新与提交合并
+
+- 目标：更新 `docs/steps.md`、`docs/steps_server.md`、`docs/agent-context.md` 状态；按规则追加 `memory/2026-12-22.md` 并同步 `memory/index.md`；在 `feat/A-server` 提交推送并合并回 `main`。
+- 涉及文件：`docs/steps.md`、`docs/steps_server.md`、`docs/agent-context.md`、`memory/2026-12-22.md`、`memory/index.md`。
+- 完成判据：文档状态与代码一致；提交已推送 `origin`，`main` 包含 D3 成果且工作区干净。
+
+---
+
 ## 执行记录
 
 - 2026-12-21：D1/D2 已完成步骤明细与执行记录归档至 `docs/archive/steps-2026-12-21.md`。
+- 2026-12-22：D3 A 部分（Step 18~23）全部完成：
+  - Step 18：`models/friend_request.dart`、`services/friend_service.dart`、`rest/friend_routes.dart`；7 个好友 REST + `friend.request` 推送。
+  - Step 19：`services/group_service.dart`、`rest/group_routes.dart`；`POST /api/conversations`、`GET /api/groups`、成员增删（含群主转移）与 `conversation.new` 推送。
+  - Step 20：`ws/handlers/read_handler.dart` + `ConversationService.markRead`；REST/WS `msg.read` 单调已读与广播；`afterSeq` 补拉回归确认。
+  - Step 21：seed 扩展为 3 账号、三人互为好友、3 单聊 + 1 群、共 50 条历史（群 20 + 单聊各 10）；支持 `historyMessageCount` 参数 / `SONL_SEED_MESSAGE_COUNT` 扩容，幂等。
+  - Step 22：新增 `friend_test.dart`、`group_test.dart`、`read_test.dart` 并更新 `seed_test.dart`；`dart analyze` 0 issue，`dart test` 78 项通过；`docs/protocol.md` 对应就绪状态改为“已上线”（无协议变更）。
+  - Step 23：更新 `docs/steps_server.md`、`docs/agent-context.md`、`docs/plan.md`、记忆文件；`feat/A-server` 提交推送并合并回 `main`。
 - 2026-12-21：方案 B（Step 11~17）全部完成：
   - Step 11：新增 `docs/plan.md`、`docs/handbook.md`；`docs/timeline.md` 27.0KB → 0.4KB 跳转页。
   - Step 12：归档 `docs/archive/steps-2026-12-21.md`；`docs/steps.md` 21.0KB → 约 9KB。

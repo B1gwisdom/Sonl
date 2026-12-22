@@ -15,9 +15,9 @@
 | A1 | M1 | 账号体系与 Token 鉴权 | ✅ 2026-12-21 |
 | A2 | M1 | WebSocket 网关与心跳 | ✅ 2026-12-21 |
 | A3 | M1 | 单聊消息路由与落库 | ✅ 2026-12-21 |
-| A4 | M2 | 群聊与成员管理 | ⏳ 待开始 |
-| A5 | M2 | 离线补拉与已读回执 | ⏳ 待开始 |
-| A3b | M2 | 好友关系 REST 与申请推送帧 | ⏳ 待开始 |
+| A4 | M2 | 群聊与成员管理 | ✅ 2026-12-22 |
+| A5 | M2 | 离线补拉与已读回执 | ✅ 2026-12-22 |
+| A3b | M2 | 好友关系 REST 与申请推送帧 | ✅ 2026-12-22 |
 | A6 | M3 | 局域网部署与联调 | ⏳ 待开始 |
 | A7 | M4 | 加固、日志与演示保障 | ⏳ 待开始 |
 
@@ -59,6 +59,7 @@
 
 ## A4 群聊与成员管理
 
+- 状态：✅ 2026-12-22（`services/group_service.dart`、`rest/group_routes.dart`；`POST /api/conversations`、`GET /api/groups`、`POST/DELETE /api/conversations/:id/members`、`conversation.new` 推送；群消息扇出复用 `recipientIds`；`test/group_test.dart` 通过）
 - 目标：建群、邀请成员、退群、群成员查询；群消息向全部成员扇出。
 - 涉及文件：`server/lib/rest/group_routes.dart`、`server/lib/services/group_service.dart`、`server/lib/ws/handlers/message_handler.dart`。
 - 完成判据：建群后成员均出现在 `conversation_members`；三端同时在线时群消息全部送达；退群后不再收到推送且会话列表消失；非成员拉群历史返回 403。
@@ -67,6 +68,7 @@
 
 ## A5 离线补拉与已读回执
 
+- 状态：✅ 2026-12-22（`ws/handlers/read_handler.dart`、`ConversationService.markRead`、`POST /api/conversations/:id/read` + WS `msg.read`；`last_read_seq` 截断到 `lastSeq` 且单调不回退；`afterSeq` 补拉回归测试通过；`test/read_test.dart` 通过）
 - 目标：上线后按 `afterSeq` 补齐消息；`msg.read` 更新 `last_read_seq` 并回推已读状态。
 - 涉及文件：`server/lib/rest/conversation_routes.dart`、`server/lib/ws/handlers/read_handler.dart`、`server/lib/services/message_service.dart`。
 - 完成判据：离线期间的消息在重连后一次性补齐且不重复；已读序号单调递增，不回退。
@@ -77,6 +79,7 @@
 
 > 说明：接口在 `docs/protocol.md` v1.0 中已冻结，`docs/plan.md` 将实现排在 D3，本小节补录以便追踪。
 
+- 状态：✅ 2026-12-22（`models/friend_request.dart`、`services/friend_service.dart`、`rest/friend_routes.dart`；7 个好友 REST + 新申请/同意/拒绝 `friend.request` 推送；`test/friend_test.dart` 通过）
 - 目标：用户搜索、好友申请（发送/列表/同意/拒绝）、好友列表（含在线状态）、删除好友；申请与结果通过 WS `friend.request` 实时推送。
 - 涉及文件：`server/lib/rest/friend_routes.dart`、`server/lib/services/friend_service.dart`、`server/lib/ws/handlers/friend_handler.dart`。
 - 完成判据：搜用户 → 申请 → 对方收到实时帧 → 同意后双方好友列表互相出现且自动生成/复用单聊；拒绝可走通；非被申请人不能处理申请；删除好友后保留会话但单聊发消息被拒。

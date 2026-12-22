@@ -207,20 +207,20 @@ WS 专用错误码（通过 `err` 帧下发）：
 | POST | `/api/auth/login` | 否 | `{username, password}` | `{token, user}` | `VALIDATION_ERROR`、`AUTH_BAD_CREDENTIAL` | 已上线 |
 | GET | `/api/me` | 是 | — | `User` | `AUTH_INVALID` | 已上线 |
 | PATCH | `/api/me` | 是 | `{nickname?, avatar?, bio?}` | `User` | `VALIDATION_ERROR`、`AUTH_INVALID` | 已上线 |
-| GET | `/api/users/search?q=` | 是 | `q`（可为空） | `UserSearchItem[]` | `AUTH_INVALID` | 未开始 |
-| POST | `/api/friends/requests` | 是 | `{toUserId, message?}` | `FriendRequest` | `VALIDATION_ERROR`、`NOT_FOUND` | 未开始 |
-| GET | `/api/friends/requests` | 是 | — | `{incoming: FriendRequest[], outgoing: FriendRequest[]}` | `AUTH_INVALID` | 未开始 |
-| POST | `/api/friends/requests/:id/accept` | 是 | — | `{friend: User, conversation: Conversation}` | `NOT_FOUND`、`FORBIDDEN`、`VALIDATION_ERROR` | 未开始 |
-| POST | `/api/friends/requests/:id/reject` | 是 | — | `{ok: true}` | `NOT_FOUND`、`FORBIDDEN`、`VALIDATION_ERROR` | 未开始 |
-| GET | `/api/friends` | 是 | — | `User[]`（含 `online`） | `AUTH_INVALID` | 未开始 |
-| DELETE | `/api/friends/:userId` | 是 | — | `{ok: true}` | `NOT_FOUND` | 未开始 |
+| GET | `/api/users/search?q=` | 是 | `q`（可为空） | `UserSearchItem[]` | `AUTH_INVALID` | 已上线 |
+| POST | `/api/friends/requests` | 是 | `{toUserId, message?}` | `FriendRequest` | `VALIDATION_ERROR`、`NOT_FOUND` | 已上线 |
+| GET | `/api/friends/requests` | 是 | — | `{incoming: FriendRequest[], outgoing: FriendRequest[]}` | `AUTH_INVALID` | 已上线 |
+| POST | `/api/friends/requests/:id/accept` | 是 | — | `{friend: User, conversation: Conversation}` | `NOT_FOUND`、`FORBIDDEN`、`VALIDATION_ERROR` | 已上线 |
+| POST | `/api/friends/requests/:id/reject` | 是 | — | `{ok: true}` | `NOT_FOUND`、`FORBIDDEN`、`VALIDATION_ERROR` | 已上线 |
+| GET | `/api/friends` | 是 | — | `User[]`（含 `online`） | `AUTH_INVALID` | 已上线 |
+| DELETE | `/api/friends/:userId` | 是 | — | `{ok: true}` | `NOT_FOUND` | 已上线 |
 | GET | `/api/conversations` | 是 | — | `Conversation[]` | `AUTH_INVALID` | 已上线 |
-| POST | `/api/conversations` | 是 | `{type, memberIds[], name?}` | `Conversation` | `VALIDATION_ERROR`、`FORBIDDEN`、`NOT_FOUND` | 未开始 |
+| POST | `/api/conversations` | 是 | `{type, memberIds[], name?}` | `Conversation` | `VALIDATION_ERROR`、`FORBIDDEN`、`NOT_FOUND` | 已上线 |
 | GET | `/api/conversations/:id/messages` | 是 | `beforeSeq?`、`afterSeq?`、`limit?` | `Message[]`（`seq` 升序） | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 已上线 |
-| POST | `/api/conversations/:id/members` | 是 | `{userIds[]}` | `Conversation` | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 未开始 |
-| DELETE | `/api/conversations/:id/members/:userId` | 是 | — | `{ok: true}` | `FORBIDDEN`、`NOT_FOUND` | 未开始 |
-| POST | `/api/conversations/:id/read` | 是 | `{seq}` | `{ok: true}` | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 未开始 |
-| GET | `/api/groups` | 是 | — | `Conversation[]`（仅 `type=group`） | `AUTH_INVALID` | 未开始 |
+| POST | `/api/conversations/:id/members` | 是 | `{userIds[]}` | `Conversation` | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 已上线 |
+| DELETE | `/api/conversations/:id/members/:userId` | 是 | — | `{ok: true}` | `FORBIDDEN`、`NOT_FOUND` | 已上线 |
+| POST | `/api/conversations/:id/read` | 是 | `{seq}` | `{ok: true}` | `FORBIDDEN`、`NOT_FOUND`、`VALIDATION_ERROR` | 已上线 |
+| GET | `/api/groups` | 是 | — | `Conversation[]`（仅 `type=group`） | `AUTH_INVALID` | 已上线 |
 
 ### 3.2 健康检查
 
@@ -285,13 +285,13 @@ WS 专用错误码（通过 `err` 帧下发）：
 | C→S | `msg.send` | `{clientMsgId, convId, type, content}` | 发送消息 | 已上线 |
 | S→C | `msg.ack` | `{clientMsgId, msgId, convId, seq, createdAt}` | 仅回给发送者 | 已上线 |
 | S→C | `msg.new` | `{message: Message}` | 推给会话内其他在线成员 | 已上线 |
-| C→S | `msg.read` | `{convId, seq}` | 已读进度上报 | 未开始 |
-| S→C | `msg.read` | `{convId, userId, seq}` | 广播给其他在线成员 | 未开始 |
+| C→S | `msg.read` | `{convId, seq}` | 已读进度上报 | 已上线 |
+| S→C | `msg.read` | `{convId, userId, seq}` | 广播给其他在线成员 | 已上线 |
 | C→S | `typing` | `{convId, typing}` | 输入中状态 | 未开始 |
 | S→C | `typing` | `{convId, userId, typing}` | 广播给其他在线成员 | 未开始 |
 | S→C | `presence` | `{userId, online, lastSeenAt}` | 上下线广播给好友 | 已上线 |
-| S→C | `friend.request` | `{request: FriendRequest, conversation?: Conversation}` | 新申请推给被申请人；同意/拒绝推给申请人 | 未开始 |
-| S→C | `conversation.new` | `{conversation: Conversation}` | 被拉入新会话/群，或单聊首次创建 | 未开始 |
+| S→C | `friend.request` | `{request: FriendRequest, conversation?: Conversation}` | 新申请推给被申请人；同意/拒绝推给申请人 | 已上线 |
+| S→C | `conversation.new` | `{conversation: Conversation}` | 被拉入新会话/群，或单聊首次创建 | 已上线 |
 
 ### 4.2 连接生命周期
 
@@ -437,3 +437,4 @@ CREATE INDEX IF NOT EXISTS idx_friend_requests_from_status ON friend_requests(fr
 | v1.0 | 2026-12-21 | 状态更新（无协议变更） | A2 上线：WS `auth` / `auth.ok` / `err` / `ping` / `pong` / `presence` 就绪状态改为“已上线” |
 | v1.0 | 2026-12-21 | 状态更新（无协议变更） | A3 上线（提前 D2）：REST `GET /api/conversations`、`GET /api/conversations/:id/messages` 与 WS `msg.send` / `msg.ack` / `msg.new` 就绪状态改为“已上线” |
 | v1.0 | 2026-12-21 | 引用修正（无协议变更） | 客户端本地表约定并入本文 §6，旧引用 `docs/development.md §5.5` 移除 |
+| v1.0 | 2026-12-22 | 状态更新（无协议变更） | A3b/A4/A5 上线：好友 REST（搜索/申请/同意/拒绝/列表/删除）、`POST /api/conversations`、`GET /api/groups`、群成员增删、`POST /api/conversations/:id/read`、WS `msg.read`、`friend.request`、`conversation.new` 就绪状态改为“已上线”；`typing` 仍未实现 |

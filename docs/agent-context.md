@@ -2,12 +2,12 @@
 
 > 先读本文件，再按「任务 → 最小必读」只读所需章节，勿通读全部文档。进度看 `docs/steps.md` 与 `memory/index.md`；规则见 `AGENTS.md`。
 
-## 现状快照（2026-12-21）
+## 现状快照（2026-12-22）
 
 - 技术栈：Flutter 客户端 `app/`（未创建）+ Dart shelf 服务端 `server/`；4 人分工：A 服务端 / B 框架账号 / C 聊天 / D 搜索+Rive+部署+报告。
-- 仓库：`main` = `5f03361`，与 `origin/main` 一致。
-- 服务端 A0~A3 已上线：账号鉴权、WS 网关/心跳、单聊 `msg.send→ack/new`、会话/消息分页 REST、最小 seed（`demo1/demo2/demo3`，口令 `123456`）；`dart analyze` 0 issue、`dart test` 48 项通过。
-- 协议 `docs/protocol.md` 已冻结；逐日任务见 `docs/plan.md`。
+- 仓库：`main` 含 D3 A 部分（Step 18~23，2026-12-22 合并），与 `origin/main` 一致。
+- 服务端 A0~A5 + A3b 已上线：账号鉴权、WS 网关/心跳、单聊/群聊 `msg.send→ack/new`、`msg.read`、好友 REST（搜索/申请/同意/拒绝/列表/删除）+ `friend.request`、建群/成员管理 + `conversation.new`、会话/消息分页与 `afterSeq` 补拉 REST；seed 为 3 账号互为好友 + 3 单聊 + 1 三人群 + 50 条历史（`SONL_SEED_MESSAGE_COUNT` 可扩容）；`dart analyze` 0 issue、`dart test` 78 项通过。
+- 协议 `docs/protocol.md` 已冻结（未实现的仅 `typing`）；逐日任务见 `docs/plan.md`。
 
 ## 目录速查
 
