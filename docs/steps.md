@@ -49,6 +49,17 @@
 | 29 | D3 集成 | 合并 B/C/D 三个 PR 到本地 main | ✅ 2026-12-23 |
 | 30 | D3 集成 | 基线验证并评估与预期一致性 | ✅ 2026-12-23 |
 | 31 | DOC | 追加本次会话记忆（待授权） | ✅ 2026-12-23 |
+| 32 | 集成修复 | 工程基线与依赖兼容修复 | ⏳ 待开始 |
+| 33 | B3 | 网络层、模型、仓储与 Token | ⏳ 待开始 |
+| 34 | B4 | 登录注册、自动登录与路由守卫 | ⏳ 待开始 |
+| 35 | B2/B5 | 核心组件与会话列表主框架 | ⏳ 待开始 |
+| 36 | B5/B7 | 好友群列表页与路由守卫初版 | ⏳ 待开始 |
+| 37 | C0 | 真实 WebSocket 客户端与重连 | ⏳ 待开始 |
+| 38 | C1/C2 | 单聊真实收发与失败重试 | ⏳ 待开始 |
+| 39 | C3/C4 | 群聊与未读横幅通知接入 | ⏳ 待开始 |
+| 40 | D1 | 本地落库与离线同步接入 | ⏳ 待开始 |
+| 41 | D2 | 搜索页接线与定位测试 | ⏳ 待开始 |
+| 42 | 集成收尾 | 阶段回归验证与文档同步 | ⏳ 待开始 |
 
 ## 已完成批次（已归档）
 
@@ -85,7 +96,7 @@
 
 ---
 
-## 当前计划（待确认）
+## 已完成计划（Step 29~31）
 
 > 背景：已查到 3 个来自伙伴 fork 的开放 PR，均以 `cbe95bd` 为 base、与本地 `main` 无文件重叠、GitHub 标记 `mergeable=true`：
 > - PR #1（B，`xiaoxinyyds6:feat/B-shell`）：Flutter 工程骨架 + 主题（B0~B1），仅新增 `app/` 与改 `docs/steps_core.md`。
@@ -99,6 +110,29 @@
 | 29 | 按 B → C → D 顺序合并 PR #1/#2/#3 到本地 `main`，不推送远端 | 三个 PR 涉及的文件（`app/**`、`docs/steps_core.md`、`docs/steps_extras.md`、`docs/*`、`tool/package.ps1`）、`docs/steps.md` 状态列；记忆文件留到 Step 31 | 产生 3 个独立 merge commit（`--no-ff`），工作区干净；若冲突立即停止并汇报 |
 | 30 | 做只读基线验证并评估“当前代码是否符合预期”：静态检查依赖/入口/路由/协议与预期缺口；在不改动仓库源码的前提下（必要时用临时副本）尝试 `flutter pub get`/`analyze`/`test` 并记录结果 | 只读检查仓库；临时副本仅放 `C:\Users\Administrator\AppData\Local\Temp\opencode\` | 输出验证结果与缺口清单（依赖、SDK 约束、路由/入口接入、模块完成度、文档状态一致性），给出结论与后续建议；不擅自修复 |
 | 31 | 仅在用户同意后，按既有方式追加本次会话记忆并同步 `index.md` 当前状态/日期指针；不重构已有内容（除非用户明确要求优化） | `memory/2026-12-22.md`（追加）、`memory/index.md`（追加当日指针与同步状态）、`docs/steps.md` 状态列 | 记忆记录实际合并/验证结果；若用户未授权则跳过并保留状态说明 |
+
+---
+
+## D1~D3 补齐修复计划（待确认，2026-12-23 起，Step 32~42）
+
+> 范围：**只补齐 B/C/D 按 `docs/plan.md` 在 D1~D3（12/21~12/23）应完成的量**，不把 D4~D7 的内容提前做完。
+> 包含：B2 核心组件（先 3 个 + 页面所需）、B3、B4、B5 会话列表、好友/群列表与申请页、B7 初版路由守卫；C0 真实 WS、C1/C2 单聊真实收发、C3 群聊与群详情、C4 未读角标/应用内横幅/本地通知初版；D0/D1 本地落库同步、D2 搜索页可用与跳转定位、D3 已有 4 个 Rive 资产修复编译。
+> 不包含（留到 D4 之后）：B6 个人/编辑资料/设置页、B7 完整打磨、C5 输入中/已读（P2）、C6/C7 打磨、D4 Rive 四处集成、D5 安卓打包、D6 验收、D7 报告提交、A6/A7。
+> 执行边界：用户已确认授权直接修改 B/C/D 目录；版本策略按确认项执行（Riverpod 3.5.0 + D 搜索控制器 `legacy.dart`，`rive ^0.13.0`，SDK `^3.13.2`）；P0 优先，P2 不做，P1 简化或后置。
+
+| Step | 目标 | 涉及文件 | 完成判据 |
+|---|---|---|---|
+| 32 | 工程基线与依赖兼容：SDK 放宽 `^3.13.2`；补 `flutter_local_notifications`/`sqflite`/`path`/`path_provider`/`rive ^0.13.0`/`web_socket_channel`；注册 `assets/rive/`；修复 D 搜索控制器 Riverpod legacy 导入与 Rive 版本文档 | `app/pubspec.yaml`、`app/pubspec.lock`、`app/lib/features/search/search_controller.dart`、`docs/rive/README.md` | 本机 `flutter pub get` 成功；`flutter analyze` 0 error；现有 17 项 `flutter test` 通过 |
+| 33 | B3：按 `docs/protocol.md` 建客户端模型（User/Conversation/Message/FriendRequest 等）、dio `ApiClient`（Token 注入、401 处理、错误映射）、auth/user/friend/conversation 仓储与 `TokenStore` | `app/lib/core/network/**`、`app/lib/data/models/**`、`app/lib/data/repositories/**`、`app/lib/core/storage/**` | 模型/仓储可编译；基础单测通过；能调用本机 A 服务端 `/api/auth/login` 等接口 |
+| 34 | B4：启动页、登录页、注册页、自动登录/退出；go_router 路由表与鉴权重定向，`main.dart`/`app.dart` 切 `MaterialApp.router` | `app/lib/features/splash/**`、`app/lib/features/auth/**`、`app/lib/core/router/app_router.dart`、`app/lib/app.dart`、`app/lib/main.dart` | 注册→登录→首页走真接口；错误口令有提示；杀进程重开保持登录；退出后不能回退进首页（AC-01） |
+| 35 | B2 核心组件 + B5 主框架：主按钮/输入框/头像（及页面所需角标、空态等）、底部三 Tab、会话列表（倒序、最后消息、角标位、搜索入口） | `app/lib/core/widgets/**`、`app/lib/features/home/**`、`app/lib/core/router/app_router.dart` | 组件至少 3 个核心可用并套用主题令牌；登录后进入三 Tab；会话列表倒序展示；有加载/空/错误态（B2 剩余组件留 D4） |
+| 36 | B5/B7 初版：联系人（好友列表+在线状态）、添加好友页、好友申请页、群聊列表/建群入口；好友搜索/申请/同意/拒绝/建群接 A 的 REST；深链未登录跳登录与空态 | `app/lib/features/contacts/**`、`app/lib/features/groups/**`、`app/lib/core/router/app_router.dart` | 搜用户→申请→同意→双方好友列表出现；群列表与建群可用；未登录访问深链跳登录；AC-02/03/04 基础可演示 |
+| 37 | C0：`web_socket_channel` 真实 WS 客户端（连接、`auth`/`auth.ok`、心跳 20s、指数退避 1/2/4/8s、帧解析分发、连接状态 Provider） | `app/lib/core/ws/**`、`app/pubspec.yaml` | 登录后自动连本机服务端并收到 `auth.ok`；非法 Token 被拒；断网后自动重连；连接状态可在 UI 显示；单测覆盖帧解析/重连状态 |
+| 38 | C1/C2：聊天页接真实数据与 `/chat/:convId` 路由；用真实 WS 传输替换 Mock，乐观发送 sending→ack→sent、失败可重发、重复 ACK 去重、接收追加；重连后 `afterSeq` 补拉 | `app/lib/features/chat/**`、`app/lib/core/router/app_router.dart` | 双端 demo 账号真实单聊 300ms 内出现；发送状态流转正确；断网发送失败可重发；重连补拉不重复（AC-11/14/12 基础） |
+| 39 | C3/C4：群聊消息显示发送者昵称/头像；群详情（成员列表、邀请、退群）接 REST；未读角标（列表+Tab）进入清零、非当前会话应用内横幅可跳转；本地通知初版适配 | `app/lib/features/chat/**`、`app/lib/core/notifications/**`、`app/lib/features/groups/**`（与 B 协同） | 三端群聊消息均到；群成员/邀请/退群可用；未读正确累加与清零；非当前会话弹横幅并跳转（AC-15/16/17；AC-18 初版） |
+| 40 | D1：`LocalMessageRepository` 接入 C 的发送/ACK/接收/重试/补拉链路；消息按 `clientMsgId` 幂等落库、按 `seq` 排序、未读/会话预览更新；清空会话按需最小实现 | `app/lib/data/repositories/local_message_repository.dart`、`app/lib/data/local/**`、`app/lib/features/chat/**`（C 接入点） | 收发消息写入 sqflite；重复消息不重复；断网重开/重连补拉历史完整（AC-20） |
+| 41 | D2：搜索页接入 `/search` 路由与首页/会话入口；修复搜索控制器；分组展示消息/联系人/群、300ms 防抖、高亮、点击跳 `/chat/:convId?msgId=` 定位；补 DAO/搜索测试（可用 `sqflite_common_ffi` dev 依赖） | `app/lib/features/search/**`、`app/lib/data/local/dao/search_dao.dart`、`app/lib/core/router/app_router.dart`、`app/pubspec.yaml`（dev）、`app/test/**` | 关键字搜索出分组结果并高亮；点击定位到会话消息；D 侧单测通过（AC-21/22） |
+| 42 | 阶段回归与文档同步：跑 `flutter analyze`/`flutter test`、`dart analyze`/`dart test`；启动服务端做 D1~D3 范围端到端检查；同步 `docs/steps_core.md`/`steps_chat.md`/`steps_extras.md` 状态、`agent-context.md`、`docs/rive/README.md`、`docs/local-search.md`；追加记忆并同步 `index.md` | 上述文档、`memory/2026-12-23.md`、`memory/index.md` | 测试/分析通过并留档；三端群聊、单聊、未读横幅、重开历史、搜索跳转按实际结果记录；文档状态与仓库一致；不优化既有记忆 |
 
 ---
 
