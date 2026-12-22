@@ -197,11 +197,20 @@ void main() {
 
       // 非法参数。
       final invalidCases = <Map<String, dynamic>>[
-        {'type': 'weird', 'memberIds': [bob.userId]},
+        {
+          'type': 'weird',
+          'memberIds': [bob.userId]
+        },
         {'type': 'single', 'memberIds': []},
-        {'type': 'single', 'memberIds': [bob.userId, alice.userId]},
+        {
+          'type': 'single',
+          'memberIds': [bob.userId, alice.userId]
+        },
         {'type': 'single'},
-        {'type': 'single', 'memberIds': [alice.userId]},
+        {
+          'type': 'single',
+          'memberIds': [alice.userId]
+        },
         {'type': 'single', 'memberIds': 'bob'},
       ];
       for (final body in invalidCases) {
@@ -248,12 +257,32 @@ void main() {
       addFriendship(alice.userId, bob.userId);
 
       for (final body in [
-        {'type': 'group', 'name': '', 'memberIds': [bob.userId]},
-        {'type': 'group', 'name': '   ', 'memberIds': [bob.userId]},
-        {'type': 'group', 'name': 'x' * 31, 'memberIds': [bob.userId]},
-        {'type': 'group', 'name': 123, 'memberIds': [bob.userId]},
+        {
+          'type': 'group',
+          'name': '',
+          'memberIds': [bob.userId]
+        },
+        {
+          'type': 'group',
+          'name': '   ',
+          'memberIds': [bob.userId]
+        },
+        {
+          'type': 'group',
+          'name': 'x' * 31,
+          'memberIds': [bob.userId]
+        },
+        {
+          'type': 'group',
+          'name': 123,
+          'memberIds': [bob.userId]
+        },
         {'type': 'group', 'name': '群', 'memberIds': []},
-        {'type': 'group', 'name': '群', 'memberIds': [alice.userId]},
+        {
+          'type': 'group',
+          'name': '群',
+          'memberIds': [alice.userId]
+        },
         {'type': 'group', 'name': '群'},
       ]) {
         final (s, b) = await call(
@@ -331,13 +360,11 @@ void main() {
       expect(group['unread'], 0);
       expect(group['lastMsgAt'], group['createdAt']);
       expect(
-        db
-            .select(
-              'SELECT role FROM conversation_members '
-              'WHERE conv_id = ? AND user_id = ?',
-              [group['id'], alice.userId],
-            )
-            .first['role'],
+        db.select(
+          'SELECT role FROM conversation_members '
+          'WHERE conv_id = ? AND user_id = ?',
+          [group['id'], alice.userId],
+        ).first['role'],
         'owner',
       );
 
@@ -458,13 +485,11 @@ void main() {
       expect(carolGroup['lastSeq'], 2);
       expect(carolGroup['unread'], 0);
       expect(
-        db
-            .select(
-              'SELECT last_read_seq FROM conversation_members '
-              'WHERE conv_id = ? AND user_id = ?',
-              [groupId, carol.userId],
-            )
-            .first['last_read_seq'],
+        db.select(
+          'SELECT last_read_seq FROM conversation_members '
+          'WHERE conv_id = ? AND user_id = ?',
+          [groupId, carol.userId],
+        ).first['last_read_seq'],
         2,
       );
 
@@ -493,7 +518,8 @@ void main() {
       addFriendship(alice.userId, bob.userId);
       addFriendship(alice.userId, carol.userId);
       final single = await createSingle(alice.token, bob.userId);
-      final group = await createGroup(alice.token, '测试群', [bob.userId, carol.userId]);
+      final group =
+          await createGroup(alice.token, '测试群', [bob.userId, carol.userId]);
       final groupId = group['id'] as String;
 
       // 单聊 403。
@@ -568,13 +594,11 @@ void main() {
           .firstWhere((c) => c['id'] == groupId);
       expect(carolGroup['ownerId'], carol.userId);
       expect(
-        db
-            .select(
-              'SELECT role FROM conversation_members '
-              'WHERE conv_id = ? AND user_id = ?',
-              [groupId, carol.userId],
-            )
-            .first['role'],
+        db.select(
+          'SELECT role FROM conversation_members '
+          'WHERE conv_id = ? AND user_id = ?',
+          [groupId, carol.userId],
+        ).first['role'],
         'owner',
       );
       final (_, aliceConvs) =
@@ -597,6 +621,75 @@ void main() {
           [groupId],
         ).first['owner_id'],
         isNull,
+      );
+    });
+
+    test('群主移除成员不改变群主；群主转移后新群主可继续管理成员', () async {
+      final alice = await register('alice');
+      final bob = await register('bob');
+      final carol = await register('carol');
+      final dave = await register('dave');
+      addFriendship(alice.userId, bob.userId);
+      addFriendship(alice.userId, carol.userId);
+      addFriendship(alice.userId, dave.userId);
+      final group =
+          await createGroup(alice.token, '测试群', [bob.userId, carol.userId]);
+      final groupId = group['id'] as String;
+
+      // 群主移除普通成员后，群主仍是 alice。
+      var (s, b) = await call(
+        'DELETE',
+        '/api/conversations/$groupId/members/${bob.userId}',
+        token: alice.token,
+      );
+      expect(s, 200);
+      expect(b['data'], {'ok': true});
+      final (_, aliceConvs) =
+          await call('GET', '/api/conversations', token: alice.token);
+      final aliceGroup = (aliceConvs['data'] as List)
+          .cast<Map<String, dynamic>>()
+          .firstWhere((c) => c['id'] == groupId);
+      expect(aliceGroup['ownerId'], alice.userId);
+
+      // 拉入 dave 后群主 alice 退群，群主转移给最早加入的 carol。
+      (s, b) = await call(
+        'POST',
+        '/api/conversations/$groupId/members',
+        token: alice.token,
+        body: {
+          'userIds': [dave.userId],
+        },
+      );
+      expect(s, 200);
+      (s, b) = await call(
+        'DELETE',
+        '/api/conversations/$groupId/members/${alice.userId}',
+        token: alice.token,
+      );
+      expect(s, 200);
+
+      // 新群主 carol 移除 dave，群主保持为 carol。
+      (s, b) = await call(
+        'DELETE',
+        '/api/conversations/$groupId/members/${dave.userId}',
+        token: carol.token,
+      );
+      expect(s, 200);
+      expect(
+        db.select(
+          'SELECT owner_id FROM conversations WHERE id = ?',
+          [groupId],
+        ).first['owner_id'],
+        carol.userId,
+      );
+      final ownerRoles = db.select(
+        "SELECT user_id FROM conversation_members "
+        "WHERE conv_id = ? AND role = 'owner'",
+        [groupId],
+      );
+      expect(
+        ownerRoles.map((row) => row['user_id']).toList(),
+        [carol.userId],
       );
     });
   });
@@ -637,7 +730,8 @@ void main() {
       addFriendship(alice.userId, bob.userId);
       addFriendship(alice.userId, carol.userId);
 
-      final group = await createGroup(alice.token, '三人群', [bob.userId, carol.userId]);
+      final group =
+          await createGroup(alice.token, '三人群', [bob.userId, carol.userId]);
       for (final client in [bobClient, carolClient]) {
         final push = await client.expectFrame('conversation.new');
         final pushed = push['d']['conversation'] as Map<String, dynamic>;

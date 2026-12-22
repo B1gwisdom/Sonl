@@ -4,8 +4,8 @@ import '../http/api_exception.dart';
 import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/user.dart';
-import '../utils/ids.dart';
 import 'auth_service.dart';
+import 'conversation_helpers.dart';
 
 /// 会话读取、成员校验与单聊会话复用（docs/protocol.md §2.4 / §3.5）。
 class ConversationService {
@@ -119,8 +119,7 @@ class ConversationService {
     );
     return (
       seq: effective,
-      recipientIds:
-          memberRows.map((row) => row['user_id'] as String).toList(),
+      recipientIds: memberRows.map((row) => row['user_id'] as String).toList(),
     );
   }
 
@@ -173,31 +172,6 @@ class ConversationService {
     return rows.isEmpty ? null : rows.first['id'] as String;
   }
 
-  /// 在已有事务内插入单聊会话及双方成员行（不自行开启/提交事务），返回会话 ID。
-  String createSingleConversationRows({
-    required String creatorId,
-    required String peerId,
-    int? now,
-  }) {
-    final ts = now ?? DateTime.now().millisecondsSinceEpoch;
-    final convId = generateId('conv_');
-    db.execute(
-      'INSERT INTO conversations '
-      '(id, type, name, avatar, owner_id, last_msg_at, created_at) '
-      "VALUES (?, 'single', NULL, NULL, NULL, NULL, ?)",
-      [convId, ts],
-    );
-    for (final userId in [creatorId, peerId]) {
-      db.execute(
-        'INSERT INTO conversation_members '
-        '(conv_id, user_id, role, joined_at, last_read_seq) '
-        "VALUES (?, ?, 'member', ?, 0)",
-        [convId, userId, ts],
-      );
-    }
-    return convId;
-  }
-
   /// 复用或创建 [creatorId] 与 [peerId] 的单聊会话，并告知是否本次新建。
   ({String id, bool created}) ensureSingleConversationWithStatus({
     required String creatorId,
@@ -208,7 +182,8 @@ class ConversationService {
 
     db.execute('BEGIN IMMEDIATE');
     try {
-      final convId = createSingleConversationRows(
+      final convId = insertSingleConversationRows(
+        db,
         creatorId: creatorId,
         peerId: peerId,
       );

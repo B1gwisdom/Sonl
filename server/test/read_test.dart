@@ -116,7 +116,8 @@ void main() {
     String token,
     String convId,
   ) async {
-    final (status, body) = await call('GET', '/api/conversations', token: token);
+    final (status, body) =
+        await call('GET', '/api/conversations', token: token);
     expect(status, 200, reason: jsonEncode(body));
     return (body['data'] as List)
         .cast<Map<String, dynamic>>()

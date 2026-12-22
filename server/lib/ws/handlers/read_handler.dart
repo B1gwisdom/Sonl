@@ -37,8 +37,7 @@ class ReadHandler {
       connection.sendError(error.code, error.message, refId: frame.id);
     } catch (error, stackTrace) {
       stderr.writeln('[ERROR] WS msg.read 处理失败: $error\n$stackTrace');
-      connection.sendError('INTERNAL', '服务端内部错误，请稍后重试',
-          refId: frame.id);
+      connection.sendError('INTERNAL', '服务端内部错误，请稍后重试', refId: frame.id);
     }
   }
 }

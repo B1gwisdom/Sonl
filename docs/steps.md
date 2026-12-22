@@ -28,7 +28,7 @@
 ## 当前入口
 
 - 今天/接下来做什么：`docs/plan.md` 对应日期卡片
-- 未完成步骤：`docs/steps_server.md`（A4、A5、A3b、A6、A7）与 `steps_core/chat/extras.md`
+- 未完成步骤：`docs/steps_server.md`（A6、A7）与 `steps_core/chat/extras.md`
 - 已完成 D1/D2 明细：`docs/archive/steps-2026-12-21.md`
 - Agent 任务入口：`docs/agent-context.md`
 
@@ -52,7 +52,7 @@
 
 | 部分 | 步骤文件 | 步骤数 | 对应评分 |
 |---|---|---|---|
-| A 服务端与通信 | `docs/steps_server.md` | 8（A0~A7） | 及时通信 10、支撑私聊群聊与部署 |
+| A 服务端与通信 | `docs/steps_server.md` | 9（A0~A7 + A3b） | 及时通信 10、支撑私聊群聊与部署 |
 | B 框架与账号 | `docs/steps_core.md` | 8（B0~B7） | 页面 10、样式 10 |
 | C 聊天核心 | `docs/steps_chat.md` | 8（C0~C7） | 私聊群聊与提示 10 |
 | D 记录搜索+Rive+部署+报告 | `docs/steps_extras.md` | 8（D0~D7） | 记录搜索 10、Rive 10、安卓 10、报告 10 |
@@ -187,6 +187,57 @@
 
 ---
 
+## D3 收尾修复（2026-12-22）
+
+> 来源：A 部分复核发现 WS 重连 presence 误广播 1 项功能问题、群主转移判断与 WS 终态集合泄漏等潜在问题，以及文档小范围不一致。用户要求修复并同步文档。
+
+### 步骤总览
+
+| Step | 对应阶段 | 内容 | 状态 |
+|---|---|---|---|
+| 24 | D3 修复 | 修复 WS 重连 presence 误广播 | ✅ 2026-12-22 |
+| 25 | D3 修复 | 修正群主判断并清理连接集合 | ✅ 2026-12-22 |
+| 26 | D3 修复 | 格式化并拆分超长服务文件 | ✅ 2026-12-22 |
+| 27 | D3 修复 | 新增回归测试并全量验证 | ✅ 2026-12-22 |
+| 28 | D3 修复 | 同步文档状态与协议措辞 | ✅ 2026-12-22 |
+
+### Step 24 — 修复 WS 重连 presence 误广播
+
+- 目标：同账号新连接认证替换旧连接时，旧连接不再触发 `presence(online=false)` 与 `last_seen_at` 覆盖；仍向旧连接发送 `err(AUTH_REPLACED)` 并以 `close code=4002` 关闭。
+- 做法：`WsGateway` 在清理旧连接前先把新连接登记到 registry，再调用旧连接清理（`unregister` 返回 false，不广播离线）；新增测试验证重连期间无 `presence(false)`。
+- 涉及文件：`server/lib/ws/ws_gateway.dart`、`server/test/ws_test.dart`。
+- 完成判据：重连测试通过，旧连接仍收 `AUTH_REPLACED` + 4002，新连接可用，好友端不再收到离线 presence。
+
+### Step 25 — 修正群主判断并清理连接集合
+
+- 目标：`removeMember` 仅在群主本人退群时执行群主转移；移除 WS 网关 `_finalized` 只增不减集合，保留去重语义且不重复广播离线。
+- 做法：`GroupService.removeMember` 条件改为 `isSelfLeave && operatorRole == 'owner'`；补充“群主移除成员后群主不变 / 转移后新群主移除成员”测试；`WsGateway` 移除 `_finalized`，依赖 `registry.unregister` 的当前连接判断去重。
+- 涉及文件：`server/lib/services/group_service.dart`、`server/test/group_test.dart`、`server/lib/ws/ws_gateway.dart`。
+- 完成判据：相关测试通过；正常断开 / 心跳超时 / 服务关闭不重复广播离线；代码无 `_finalized` 累积。
+
+### Step 26 — 格式化并拆分超长服务文件
+
+- 目标：执行 `dart format` 使服务端代码符合 `docs/development.md` §7.1；新改文件均 ≤300 行。
+- 做法：运行 `dart format lib test bin tool`；将辅助函数拆出：`friend_service.dart` → `friend_helpers.dart`（申请构建 / 验证语校验 / LIKE 转义 / pending 申请查询 / 好友列表），`group_service.dart` → `group_helpers.dart`（成员列表解析 / 群聊校验），`conversation_service.dart` → `conversation_helpers.dart`（单聊插入行辅助）；保持行为不变。
+- 涉及文件：`server/lib/services/{friend_service,friend_helpers,group_service,group_helpers,conversation_service,conversation_helpers}.dart` 及相关调用、格式化涉及文件。
+- 完成判据：`dart format --output=none --set-exit-if-changed` 退出码 0；`friend_service.dart`、`group_service.dart`、`conversation_service.dart` 均 ≤300 行；`dart analyze` 0 issue。
+
+### Step 27 — 新增回归测试并全量验证
+
+- 目标：覆盖本次修复并确认既有功能不回归。
+- 做法：新增 WS 重连无离线 presence 测试、群主移除成员与转移后权限测试；执行 `dart analyze`、`dart test`、`dart format --output=none --set-exit-if-changed`。
+- 涉及文件：`server/test/ws_test.dart`、`server/test/group_test.dart`（按需其他测试）。
+- 完成判据：`dart analyze` 0 issue；`dart test` 全部通过；记录实际通过数用于文档同步。
+
+### Step 28 — 同步文档状态与协议措辞
+
+- 目标：消除文档与代码 / 计划的不一致，并登记本次修复。
+- 做法：`docs/steps.md` 更新未完成步骤（仅 A6 / A7）、分部步骤数与 D3 修复 Steps 24~28 状态及执行记录、测试数；`docs/steps_server.md` 修正 A3b 涉及文件（去掉不存在的 `friend_handler.dart`，注明推送在 `FriendService`）；`docs/protocol.md` §7 明确“总计 50 条（群 20 + 3 个单聊各 10）”并追加无协议变更的变更记录；`docs/agent-context.md` 同步测试数与现状。
+- 涉及文件：`docs/steps.md`、`docs/steps_server.md`、`docs/protocol.md`、`docs/agent-context.md`。
+- 完成判据：文档状态与代码、测试数一致，无残留旧描述。
+
+---
+
 ## 执行记录
 
 - 2026-12-21：D1/D2 已完成步骤明细与执行记录归档至 `docs/archive/steps-2026-12-21.md`。
@@ -197,6 +248,12 @@
   - Step 21：seed 扩展为 3 账号、三人互为好友、3 单聊 + 1 群、共 50 条历史（群 20 + 单聊各 10）；支持 `historyMessageCount` 参数 / `SONL_SEED_MESSAGE_COUNT` 扩容，幂等。
   - Step 22：新增 `friend_test.dart`、`group_test.dart`、`read_test.dart` 并更新 `seed_test.dart`；`dart analyze` 0 issue，`dart test` 78 项通过；`docs/protocol.md` 对应就绪状态改为“已上线”（无协议变更）。
   - Step 23：更新 `docs/steps_server.md`、`docs/agent-context.md`、`docs/plan.md`、记忆文件；`feat/A-server` 提交推送并合并回 `main`。
+- 2026-12-22：D3 收尾修复（Step 24~28）全部完成：
+  - Step 24：`WsGateway` 同账号替换时先登记新连接再清理旧连接，修复重连期间向好友误广播 `presence(online=false)`；保留旧连接 `AUTH_REPLACED` + 4002；新增回归测试。
+  - Step 25：`GroupService.removeMember` 仅在群主本人退群时转移群主；移除 `WsGateway._finalized`，依赖 `registry.unregister` 去重；新增群主移除成员 / 转移后权限测试。
+  - Step 26：`dart format` 全量通过；拆出 `friend_helpers.dart`、`group_helpers.dart`、`conversation_helpers.dart`，服务文件均 ≤300 行。
+  - Step 27：`dart analyze` 0 issue；`dart test` **80 项全部通过**；`dart format --output=none --set-exit-if-changed` 退出码 0。
+  - Step 28：同步 `docs/steps.md`、`docs/steps_server.md`、`docs/protocol.md`（§7 措辞澄清，无协议变更）、`docs/agent-context.md` 与记忆文件。
 - 2026-12-21：方案 B（Step 11~17）全部完成：
   - Step 11：新增 `docs/plan.md`、`docs/handbook.md`；`docs/timeline.md` 27.0KB → 0.4KB 跳转页。
   - Step 12：归档 `docs/archive/steps-2026-12-21.md`；`docs/steps.md` 21.0KB → 约 9KB。

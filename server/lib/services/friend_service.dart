@@ -7,7 +7,9 @@ import '../models/user.dart';
 import '../utils/ids.dart';
 import '../ws/connection_registry.dart';
 import 'auth_service.dart';
+import 'conversation_helpers.dart';
 import 'conversation_service.dart';
+import 'friend_helpers.dart';
 
 /// 好友搜索、申请流转、好友列表与删除（docs/protocol.md §3.4 / §4.5）。
 class FriendService {
@@ -27,11 +29,12 @@ class FriendService {
       'id, from_id, to_id, status, message, created_at';
 
   /// `GET /api/users/search?q=`：按用户名/昵称子串匹配，排除自己，最多 20 条。
-  List<Map<String, dynamic>> searchUsers(String currentUserId, String? rawQuery) {
+  List<Map<String, dynamic>> searchUsers(
+      String currentUserId, String? rawQuery) {
     final q = (rawQuery ?? '').trim();
     if (q.isEmpty) return const [];
 
-    final pattern = '%${_escapeLike(q)}%';
+    final pattern = '%${escapeLikePattern(q)}%';
     final rows = db.select(
       "SELECT id FROM users "
       "WHERE id != ? AND (lower(username) LIKE lower(?) ESCAPE '\\' "
@@ -64,7 +67,7 @@ class FriendService {
     if (targetId == fromId) {
       throw ApiException.validation('不能添加自己为好友');
     }
-    final cleanMessage = _validateMessage(message);
+    final cleanMessage = validateFriendRequestMessage(message);
     if (authService.getUserById(targetId) == null) {
       throw ApiException.notFound('用户不存在');
     }
@@ -87,7 +90,10 @@ class FriendService {
       [fromId, targetId],
     );
     if (existingPending.isNotEmpty) {
-      return _buildRequest(Map<String, Object?>.from(existingPending.first));
+      return buildFriendRequest(
+        authService,
+        Map<String, Object?>.from(existingPending.first),
+      );
     }
 
     final id = generateId('fr_');
@@ -97,7 +103,7 @@ class FriendService {
       "VALUES (?, ?, ?, 'pending', ?, ?)",
       [id, fromId, targetId, cleanMessage, now],
     );
-    final request = _buildRequest({
+    final request = buildFriendRequest(authService, {
       'id': id,
       'from_id': fromId,
       'to_id': targetId,
@@ -117,19 +123,22 @@ class FriendService {
   ({List<FriendRequest> incoming, List<FriendRequest> outgoing}) listRequests(
     String userId,
   ) {
-    List<FriendRequest> query(String column) {
-      final rows = db.select(
-        'SELECT $_requestColumns FROM friend_requests '
-        "WHERE $column = ? AND status = 'pending' "
-        'ORDER BY created_at DESC, id DESC',
-        [userId],
-      );
-      return rows
-          .map((row) => _buildRequest(Map<String, Object?>.from(row)))
-          .toList();
-    }
-
-    return (incoming: query('to_id'), outgoing: query('from_id'));
+    return (
+      incoming: queryPendingFriendRequests(
+        db,
+        authService,
+        'to_id',
+        userId,
+        _requestColumns,
+      ),
+      outgoing: queryPendingFriendRequests(
+        db,
+        authService,
+        'from_id',
+        userId,
+        _requestColumns,
+      ),
+    );
   }
 
   /// 同意好友申请：事务内更新申请、写双向好友、复用或新建单聊，并推送申请人。
@@ -185,7 +194,8 @@ class FriendService {
       if (existing != null) {
         convId = existing;
       } else {
-        convId = conversationService.createSingleConversationRows(
+        convId = insertSingleConversationRows(
+          db,
           creatorId: fromId,
           peerId: userId,
           now: now,
@@ -201,7 +211,10 @@ class FriendService {
       rethrow;
     }
 
-    final accepted = _buildRequest({...row, 'status': 'accepted'});
+    final accepted = buildFriendRequest(authService, {
+      ...row,
+      'status': 'accepted',
+    });
     final conversationForRequester =
         conversationService.getConversation(convId, fromId);
     registry.sendToUser(
@@ -238,7 +251,10 @@ class FriendService {
       "UPDATE friend_requests SET status = 'rejected' WHERE id = ?",
       [requestId],
     );
-    final rejected = _buildRequest({...row, 'status': 'rejected'});
+    final rejected = buildFriendRequest(authService, {
+      ...row,
+      'status': 'rejected',
+    });
     registry.sendToUser(
       rejected.fromId,
       'friend.request',
@@ -248,22 +264,7 @@ class FriendService {
 
   /// `GET /api/friends`：好友 `User[]`，在线优先，再按昵称升序。
   List<User> listFriends(String userId) {
-    final rows = db.select(
-      'SELECT friend_id FROM friendships WHERE user_id = ?',
-      [userId],
-    );
-    final friends = <User>[];
-    for (final row in rows) {
-      final user = authService.getUserById(row['friend_id'] as String);
-      if (user != null) friends.add(user);
-    }
-    friends.sort((a, b) {
-      if (a.online != b.online) return a.online ? -1 : 1;
-      final byNickname = a.nickname.compareTo(b.nickname);
-      if (byNickname != 0) return byNickname;
-      return a.id.compareTo(b.id);
-    });
-    return friends;
+    return listFriendUsers(db, authService, userId);
   }
 
   /// `DELETE /api/friends/:userId`：删除双向好友关系，保留已有会话。
@@ -284,45 +285,5 @@ class FriendService {
       db.execute('ROLLBACK');
       rethrow;
     }
-  }
-
-  FriendRequest _buildRequest(Map<String, Object?> row) {
-    final fromId = row['from_id'] as String;
-    final toId = row['to_id'] as String;
-    final fromUser = authService.getUserById(fromId);
-    final toUser = authService.getUserById(toId);
-    if (fromUser == null || toUser == null) {
-      throw ApiException.notFound('申请关联的用户不存在');
-    }
-    return FriendRequest(
-      id: row['id'] as String,
-      fromId: fromId,
-      toId: toId,
-      status: row['status'] as String,
-      message: row['message'] as String?,
-      createdAt: row['created_at'] as int,
-      fromUser: fromUser,
-      toUser: toUser,
-    );
-  }
-
-  String? _validateMessage(Object? value) {
-    if (value == null) return null;
-    if (value is! String) {
-      throw ApiException.validation('验证消息必须是字符串');
-    }
-    final message = value.trim();
-    if (message.isEmpty) return null;
-    if (message.runes.length > 100) {
-      throw ApiException.validation('验证消息最多 100 个字符');
-    }
-    return message;
-  }
-
-  String _escapeLike(String value) {
-    return value
-        .replaceAll(r'\', r'\\')
-        .replaceAll('%', r'\%')
-        .replaceAll('_', r'\_');
   }
 }

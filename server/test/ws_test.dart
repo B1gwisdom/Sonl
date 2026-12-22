@@ -138,7 +138,8 @@ void main() {
       }),
     ));
     expect(response.statusCode, 200);
-    final body = jsonDecode(await response.readAsString()) as Map<String, dynamic>;
+    final body =
+        jsonDecode(await response.readAsString()) as Map<String, dynamic>;
     final data = body['data'] as Map<String, dynamic>;
     return (
       token: data['token'] as String,
@@ -176,7 +177,8 @@ void main() {
         Uri.parse('http://localhost:8080/api/me'),
         headers: {'authorization': 'Bearer ${demo1.token}'},
       ));
-      final body = jsonDecode(await response.readAsString()) as Map<String, dynamic>;
+      final body =
+          jsonDecode(await response.readAsString()) as Map<String, dynamic>;
       expect(response.statusCode, 200);
       expect((body['data'] as Map<String, dynamic>)['online'], true);
     });
@@ -280,6 +282,45 @@ void main() {
 
       expect(app.registry.isOnline(demo1.userId), isTrue);
       expect(app.registry.all.length, 1);
+    });
+
+    test('同账号重连替换期间不向好友广播离线 presence', () async {
+      final demo1 = await register('demo1');
+      final demo2 = await register('demo2');
+      addFriendship(demo1.userId, demo2.userId);
+
+      final friendClient = await connectAuthed(demo2.token);
+
+      final oldClient = await connectClient();
+      oldClient.send('auth', id: 'old-auth', d: {'token': demo1.token});
+      await oldClient.expectFrame('auth.ok');
+      final online = await friendClient.expectFrame('presence');
+      expect(online['d']['online'], true);
+
+      final newClient = await connectClient();
+      newClient.send('auth', id: 'new-auth', d: {'token': demo1.token});
+      await newClient.expectFrame('auth.ok');
+      final replaced = await oldClient.expectFrame('err');
+      expect(replaced['d']['code'], 'AUTH_REPLACED');
+      await oldClient.expectClosed(WsCloseCodes.replaced);
+
+      // 重连可再次广播 online=true，但不应出现 online=false。
+      friendClient.send('ping', id: 'replacement-check', d: {'ts': 123});
+      final seen = <Map<String, dynamic>>[];
+      while (true) {
+        final frame = await friendClient.nextFrame();
+        if (frame['t'] == 'pong') {
+          expect(frame['id'], 'replacement-check');
+          break;
+        }
+        seen.add(frame);
+      }
+      expect(
+        seen.where(
+          (frame) => frame['t'] == 'presence' && frame['d']['online'] == false,
+        ),
+        isEmpty,
+      );
     });
 
     test('心跳超时：超过 idleTimeout 未收到任何帧 → 4003 关闭', () async {

@@ -187,16 +187,18 @@ void main() {
       expect(bobItem['id'], bob.userId);
       expect(bobItem['online'], false);
       expect(bobItem['isFriend'], true);
-      expect(bobItem.keys, containsAll([
-        'id',
-        'username',
-        'nickname',
-        'avatar',
-        'bio',
-        'online',
-        'lastSeenAt',
-        'createdAt',
-      ]));
+      expect(
+          bobItem.keys,
+          containsAll([
+            'id',
+            'username',
+            'nickname',
+            'avatar',
+            'bio',
+            'online',
+            'lastSeenAt',
+            'createdAt',
+          ]));
 
       // LIKE 通配符被转义：字面量 % 搜不到任何用户。
       final (s4, b4) = await call(
@@ -209,7 +211,8 @@ void main() {
 
       // 最多 20 条。
       for (var i = 0; i < 25; i++) {
-        await register('bulk_${i.toString().padLeft(2, '0')}', nickname: '批量$i');
+        await register('bulk_${i.toString().padLeft(2, '0')}',
+            nickname: '批量$i');
       }
       final (s5, b5) = await call(
         'GET',
@@ -288,7 +291,8 @@ void main() {
     test('已发出 pending 申请重复提交幂等：返回同一申请，不新建', () async {
       final alice = await register('alice');
       final bob = await register('bob');
-      final first = await sendRequest(alice.token, bob.userId, message: '我是 alice');
+      final first =
+          await sendRequest(alice.token, bob.userId, message: '我是 alice');
       expect(first['id'], startsWith('fr_'));
       expect(first['status'], 'pending');
       expect(first['message'], '我是 alice');
@@ -297,7 +301,8 @@ void main() {
       expect((first['fromUser'] as Map)['id'], alice.userId);
       expect((first['toUser'] as Map)['id'], bob.userId);
 
-      final second = await sendRequest(alice.token, bob.userId, message: '不同文案');
+      final second =
+          await sendRequest(alice.token, bob.userId, message: '不同文案');
       expect(second['id'], first['id']);
       expect(second['message'], '我是 alice');
       expect(
@@ -317,8 +322,7 @@ void main() {
           await call('GET', '/api/friends/requests', token: bob.token);
       expect(status, 200);
       final data = body['data'] as Map<String, dynamic>;
-      final incoming =
-          (data['incoming'] as List).cast<Map<String, dynamic>>();
+      final incoming = (data['incoming'] as List).cast<Map<String, dynamic>>();
       expect(incoming.length, 2);
       expect(
         incoming.map((r) => r['id']).toSet(),
@@ -395,8 +399,10 @@ void main() {
         {alice.userId, bob.userId},
       );
 
-      expect(app.conversationService.areFriends(alice.userId, bob.userId), true);
-      expect(app.conversationService.areFriends(bob.userId, alice.userId), true);
+      expect(
+          app.conversationService.areFriends(alice.userId, bob.userId), true);
+      expect(
+          app.conversationService.areFriends(bob.userId, alice.userId), true);
 
       // 重复同意返回 400。
       (s, b) = await call(
@@ -448,8 +454,8 @@ void main() {
         creatorId: alice.userId,
         peerId: bob.userId,
       );
-      final (sd, _) =
-          await call('DELETE', '/api/friends/${bob.userId}', token: alice.token);
+      final (sd, _) = await call('DELETE', '/api/friends/${bob.userId}',
+          token: alice.token);
       expect(sd, 200);
 
       final request = await sendRequest(alice.token, bob.userId);
@@ -479,7 +485,8 @@ void main() {
             [request['id']]).first['status'],
         'rejected',
       );
-      expect(app.conversationService.areFriends(alice.userId, bob.userId), false);
+      expect(
+          app.conversationService.areFriends(alice.userId, bob.userId), false);
 
       // 旧申请不能再同意/拒绝。
       final (sa, ba) = await call(
@@ -527,16 +534,19 @@ void main() {
         peerId: bob.userId,
       );
 
-      var (s, b) =
-          await call('DELETE', '/api/friends/${alice.userId}', token: alice.token);
+      var (s, b) = await call('DELETE', '/api/friends/${alice.userId}',
+          token: alice.token);
       expect(s, 404);
       expect(b['code'], 'NOT_FOUND');
 
-      (s, b) = await call('DELETE', '/api/friends/${bob.userId}', token: alice.token);
+      (s, b) = await call('DELETE', '/api/friends/${bob.userId}',
+          token: alice.token);
       expect(s, 200);
       expect(b['data'], {'ok': true});
-      expect(app.conversationService.areFriends(alice.userId, bob.userId), false);
-      expect(app.conversationService.areFriends(bob.userId, alice.userId), false);
+      expect(
+          app.conversationService.areFriends(alice.userId, bob.userId), false);
+      expect(
+          app.conversationService.areFriends(bob.userId, alice.userId), false);
 
       // 会话保留。
       final (_, convBody) =

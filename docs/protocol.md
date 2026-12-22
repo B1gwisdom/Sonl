@@ -424,7 +424,7 @@ CREATE INDEX IF NOT EXISTS idx_friend_requests_from_status ON friend_requests(fr
 ## 7. 演示种子数据约定（A3 / A7 使用）
 
 - 账号：`demo1` / `demo2` / `demo3`，口令均为 `123456`。
-- 好友关系：`demo1` 与 `demo2` 互为好友（D2 最小 seed）；D3 补齐 `demo1`/`demo2`/`demo3` 三人互为好友、1 个三人群、每群/单聊历史共 50 条消息。
+- 好友关系与演示会话：D2 最小 seed 为 `demo1` 与 `demo2` 互为好友；D3 补齐 `demo1`/`demo2`/`demo3` 三人互为好友、1 个三人群与 3 个单聊，历史消息总计 50 条（群 20 条 + 3 个单聊各 10 条），支持通过 `SONL_SEED_MESSAGE_COUNT` 扩容且幂等。
 
 ---
 
@@ -438,3 +438,4 @@ CREATE INDEX IF NOT EXISTS idx_friend_requests_from_status ON friend_requests(fr
 | v1.0 | 2026-12-21 | 状态更新（无协议变更） | A3 上线（提前 D2）：REST `GET /api/conversations`、`GET /api/conversations/:id/messages` 与 WS `msg.send` / `msg.ack` / `msg.new` 就绪状态改为“已上线” |
 | v1.0 | 2026-12-21 | 引用修正（无协议变更） | 客户端本地表约定并入本文 §6，旧引用 `docs/development.md §5.5` 移除 |
 | v1.0 | 2026-12-22 | 状态更新（无协议变更） | A3b/A4/A5 上线：好友 REST（搜索/申请/同意/拒绝/列表/删除）、`POST /api/conversations`、`GET /api/groups`、群成员增删、`POST /api/conversations/:id/read`、WS `msg.read`、`friend.request`、`conversation.new` 就绪状态改为“已上线”；`typing` 仍未实现 |
+| v1.0 | 2026-12-22 | 措辞澄清（无协议变更） | §7 明确 seed 历史消息总计 50 条（群 20 条 + 3 个单聊各 10 条），支持扩容且幂等 |

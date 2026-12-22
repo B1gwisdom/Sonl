@@ -41,7 +41,7 @@
 
 ## A2 WebSocket 网关与心跳
 
-- 状态：✅ 2026-12-21（`frames.dart`、`connection_registry.dart`、`ws_gateway.dart`、`test/ws_test.dart` 13 项测试；`app.dart` 挂载 `/ws`；协议 WS 基础帧标为已上线；未合并 `main`，见 `docs/steps.md` D1 追加记录）
+- 状态：✅ 2026-12-21（`frames.dart`、`connection_registry.dart`、`ws_gateway.dart`、`test/ws_test.dart`；`app.dart` 挂载 `/ws`；协议 WS 基础帧标为已上线；已合并 `main`；2026-12-22 修复同账号重连误广播离线 `presence`，全量 `dart test` 80 项通过）
 - 目标：`/ws` 端点握手，首帧 `auth` 校验 Token，维护 userId → 连接映射；20s 心跳超时清理。
 - 涉及文件：`server/lib/ws/ws_gateway.dart`、`server/lib/ws/connection_registry.dart`、`server/lib/ws/frames.dart`。
 - 完成判据：`wscat` 或 Dart 测试脚本可完成 auth 并收到 `auth.ok`；无效 Token 收 `err` 后断开；同一账号重复登录按策略踢旧连接；无 pong 的连接被回收。
@@ -50,7 +50,7 @@
 
 ## A3 单聊消息路由与落库
 
-- 状态：✅ 2026-12-21（提前 D2：`models/message.dart`、`models/conversation.dart`、`services/conversation_service.dart`、`services/message_service.dart`、`ws/handlers/message_handler.dart`、`rest/conversation_routes.dart`、`db/seed.dart`、`tool/seed.dart`；`msg.send` → `msg.ack` + `msg.new`、会话列表与消息分页已上线；新增 20 项测试，`dart test` 48 项全部通过）
+- 状态：✅ 2026-12-21（提前 D2：`models/message.dart`、`models/conversation.dart`、`services/conversation_service.dart`、`services/message_service.dart`、`ws/handlers/message_handler.dart`、`rest/conversation_routes.dart`、`db/seed.dart`、`tool/seed.dart`；`msg.send` → `msg.ack` + `msg.new`、会话列表与消息分页已上线；已合并 `main`，测试纳入全量 `dart test`（当前 80 项通过））
 - 目标：`msg.send` 落库分配 seq、回 `msg.ack`、向对端推 `msg.new`；`clientMsgId` 幂等去重。
 - 涉及文件：`server/lib/ws/handlers/message_handler.dart`、`server/lib/services/conversation_service.dart`、`server/lib/services/message_service.dart`、`server/lib/rest/conversation_routes.dart`。
 - 完成判据：两端互发消息 300ms 内到达；重复 clientMsgId 不产生第二条记录；非会话成员发送被拒；`GET /api/conversations/:id/messages` 分页正确。
@@ -79,9 +79,9 @@
 
 > 说明：接口在 `docs/protocol.md` v1.0 中已冻结，`docs/plan.md` 将实现排在 D3，本小节补录以便追踪。
 
-- 状态：✅ 2026-12-22（`models/friend_request.dart`、`services/friend_service.dart`、`rest/friend_routes.dart`；7 个好友 REST + 新申请/同意/拒绝 `friend.request` 推送；`test/friend_test.dart` 通过）
+- 状态：✅ 2026-12-22（`models/friend_request.dart`、`services/friend_service.dart`、`services/friend_helpers.dart`、`rest/friend_routes.dart`；7 个好友 REST + 新申请/同意/拒绝 `friend.request` 推送（推送在 `FriendService` 内调用 `ConnectionRegistry.sendToUser`）；`test/friend_test.dart` 通过）
 - 目标：用户搜索、好友申请（发送/列表/同意/拒绝）、好友列表（含在线状态）、删除好友；申请与结果通过 WS `friend.request` 实时推送。
-- 涉及文件：`server/lib/rest/friend_routes.dart`、`server/lib/services/friend_service.dart`、`server/lib/ws/handlers/friend_handler.dart`。
+- 涉及文件：`server/lib/rest/friend_routes.dart`、`server/lib/services/friend_service.dart`、`server/lib/services/friend_helpers.dart`（`friend.request` 推送由 `FriendService` 直接发送，无独立 handler 文件）。
 - 完成判据：搜用户 → 申请 → 对方收到实时帧 → 同意后双方好友列表互相出现且自动生成/复用单聊；拒绝可走通；非被申请人不能处理申请；删除好友后保留会话但单聊发消息被拒。
 - 依赖：A1（Token 鉴权）、A2（WS 连接映射）。
 - 评分项：页面 10（AC-03）、私聊群聊 10、FR-2。

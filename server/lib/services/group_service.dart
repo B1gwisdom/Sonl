@@ -6,6 +6,7 @@ import '../utils/ids.dart';
 import '../ws/connection_registry.dart';
 import 'auth_service.dart';
 import 'conversation_service.dart';
+import 'group_helpers.dart';
 
 /// 会话创建（单聊/群聊）、群列表与成员管理（docs/protocol.md §3.5 / §4.6）。
 class GroupService {
@@ -32,9 +33,11 @@ class GroupService {
     if (rawType is! String || (rawType != 'single' && rawType != 'group')) {
       throw ApiException.validation('type 只能为 single 或 group');
     }
-    final members = _parseMemberIds(memberIds).where((id) => id != userId).toList();
+    final members =
+        parseMemberIds(memberIds).where((id) => id != userId).toList();
     if (rawType == 'single') {
-      return _createSingle(userId: userId, memberIds: members, rawMemberIds: memberIds);
+      return _createSingle(
+          userId: userId, memberIds: members, rawMemberIds: memberIds);
     }
     return _createGroup(
       ownerId: userId,
@@ -49,7 +52,9 @@ class GroupService {
     required Object? rawMemberIds,
   }) {
     // memberIds 必须恰好为 [peerId]（允许数组里出现的是自己之外的唯一一项）。
-    if (rawMemberIds is! List || rawMemberIds.length != 1 || memberIds.isEmpty) {
+    if (rawMemberIds is! List ||
+        rawMemberIds.length != 1 ||
+        memberIds.isEmpty) {
       throw ApiException.validation('单聊 memberIds 必须恰好包含一个对方用户 ID');
     }
     final peerId = memberIds.single;
@@ -162,10 +167,10 @@ class GroupService {
     required String operatorId,
     required Object? userIds,
   }) {
-    _requireGroup(convId);
+    requireGroupConversation(db, convId);
     conversationService.requireMember(convId, operatorId);
 
-    final invited = _parseMemberIds(userIds);
+    final invited = parseMemberIds(userIds);
     if (invited.isEmpty) {
       throw ApiException.validation('userIds 不能为空');
     }
@@ -228,7 +233,7 @@ class GroupService {
     required String operatorId,
     required String targetUserId,
   }) {
-    _requireGroup(convId);
+    requireGroupConversation(db, convId);
     conversationService.requireMember(convId, operatorId);
 
     final operatorRows = db.select(
@@ -257,7 +262,7 @@ class GroupService {
         'DELETE FROM conversation_members WHERE conv_id = ? AND user_id = ?',
         [convId, targetUserId],
       );
-      if (operatorRole == 'owner') {
+      if (isSelfLeave && operatorRole == 'owner') {
         final remaining = db.select(
           'SELECT user_id FROM conversation_members WHERE conv_id = ? '
           'ORDER BY joined_at ASC, user_id ASC LIMIT 1',
@@ -286,34 +291,5 @@ class GroupService {
       db.execute('ROLLBACK');
       rethrow;
     }
-  }
-
-  void _requireGroup(String convId) {
-    final rows = db.select(
-      'SELECT type FROM conversations WHERE id = ?',
-      [convId],
-    );
-    if (rows.isEmpty) {
-      throw ApiException.notFound('会话不存在');
-    }
-    if (rows.first['type'] != 'group') {
-      throw ApiException.forbidden('仅群聊支持成员管理');
-    }
-  }
-
-  List<String> _parseMemberIds(Object? value) {
-    if (value is! List) {
-      throw ApiException.validation('memberIds/userIds 必须是数组');
-    }
-    final result = <String>[];
-    final seen = <String>{};
-    for (final item in value) {
-      if (item is! String || item.trim().isEmpty) {
-        throw ApiException.validation('成员 ID 必须是非空字符串');
-      }
-      final id = item.trim();
-      if (seen.add(id)) result.add(id);
-    }
-    return result;
   }
 }
