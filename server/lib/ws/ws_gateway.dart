@@ -11,6 +11,7 @@ import '../services/auth_service.dart';
 import 'connection_registry.dart';
 import 'frames.dart';
 import 'handlers/message_handler.dart';
+import 'handlers/read_handler.dart';
 
 /// WS 网关的时间参数，测试中可缩短以加速超时用例。
 class WsGatewayOptions {
@@ -38,6 +39,7 @@ class WsGateway {
     required this.registry,
     this.options = const WsGatewayOptions(),
     this.messageHandler,
+    this.readHandler,
   });
 
   final Database db;
@@ -45,6 +47,7 @@ class WsGateway {
   final ConnectionRegistry registry;
   final WsGatewayOptions options;
   final MessageHandler? messageHandler;
+  final ReadHandler? readHandler;
 
   Timer? _sweepTimer;
   bool _disposed = false;
@@ -208,6 +211,13 @@ class WsGateway {
                   refId: frame.id);
             } else {
               messageHandler!.handleSend(connection!, frame);
+            }
+          case 'msg.read':
+            if (readHandler == null) {
+              sendError('VALIDATION_ERROR', '暂不支持的帧类型：${frame.t}',
+                  refId: frame.id);
+            } else {
+              readHandler!.handleRead(connection!, frame);
             }
           default:
             sendError('VALIDATION_ERROR', '暂不支持的帧类型：${frame.t}',
