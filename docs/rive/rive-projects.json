@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-12-22",
+  "tool": "OpenRive local editor MCP (dev.openrive.app 0.2.14)",
+  "note": "Four projects were authored from blank templates with custom shapes, timelines, data-binding triggers and click listeners. No stock template animation was used.",
+  "animations": [
+    {
+      "file": "login_success.riv",
+      "openrive_project_id": "Iwh4cptBz786",
+      "editor_url": "http://127.0.0.1:62693/editor/Iwh4cptBz786",
+      "bytes": 1288,
+      "state_machines": [
+        "LoginSM"
+      ],
+      "properties": [
+        "play"
+      ],
+      "timelines": [
+        "idle",
+        "action"
+      ],
+      "diagnostic_valid": true
+    },
+    {
+      "file": "empty_state.riv",
+      "openrive_project_id": "EniAbVvxjVF0",
+      "editor_url": "http://127.0.0.1:62693/editor/EniAbVvxjVF0",
+      "bytes": 1531,
+      "state_machines": [
+        "EmptySM"
+      ],
+      "properties": [
+        "poke"
+      ],
+      "timelines": [
+        "idle",
+        "action"
+      ],
+      "diagnostic_valid": true
+    },
+    {
+      "file": "send_delight.riv",
+      "openrive_project_id": "GKBkyS8mhP8I",
+      "editor_url": "http://127.0.0.1:62693/editor/GKBkyS8mhP8I",
+      "bytes": 2520,
+      "state_machines": [
+        "SendSM"
+      ],
+      "properties": [
+        "burst"
+      ],
+      "timelines": [
+        "idle",
+        "action"
+      ],
+      "diagnostic_valid": true
+    },
+    {
+      "file": "bell.riv",
+      "openrive_project_id": "s3mDoSmlAxqz",
+      "editor_url": "http://127.0.0.1:62693/editor/s3mDoSmlAxqz",
+      "bytes": 1561,
+      "state_machines": [
+        "BellSM"
+      ],
+      "properties": [
+        "ring"
+      ],
+      "timelines": [
+        "idle",
+        "action"
+      ],
+      "diagnostic_valid": true
+    }
+  ]
+}
