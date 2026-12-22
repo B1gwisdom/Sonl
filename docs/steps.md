@@ -46,6 +46,9 @@
 | 8 | M3 | 局域网部署 + 真机 APK（A6、D5） | ⏳ 待开始 |
 | 9 | M3 | 交互打磨、验收自测（C6 ~ C7、D6、A7） | ⏳ 待开始 |
 | 10 | M4 | 报告、打包、FTP 提交与彩排（D7） | ⏳ 待开始 |
+| 29 | D3 集成 | 合并 B/C/D 三个 PR 到本地 main | ✅ 2026-12-23 |
+| 30 | D3 集成 | 基线验证并评估与预期一致性 | ⏳ 待开始 |
+| 31 | DOC | 追加本次会话记忆（待授权） | ⏳ 待开始 |
 
 ## 已完成批次（已归档）
 
@@ -79,6 +82,23 @@
 | 12/25（五） | M3 | release APK 真机跑通完整链路，服务端局域网可用 |
 | 12/26（六） | M3 | 样式统一、异常路径、AC 清单全绿、20:00 封版 |
 | 12/27（日） | M4 | 报告定稿、`flutter clean` 打包、FTP 上传、演示彩排 |
+
+---
+
+## 当前计划（待确认）
+
+> 背景：已查到 3 个来自伙伴 fork 的开放 PR，均以 `cbe95bd` 为 base、与本地 `main` 无文件重叠、GitHub 标记 `mergeable=true`：
+> - PR #1（B，`xiaoxinyyds6:feat/B-shell`）：Flutter 工程骨架 + 主题（B0~B1），仅新增 `app/` 与改 `docs/steps_core.md`。
+> - PR #2（C，`B1gwisdom:member-c-chat`）：聊天页/群聊/未读通知（C0~C4），新增 `app/lib/core/notifications`、`app/lib/features/chat` 与 4 个测试；未改 pubspec/入口/路由。
+> - PR #3（D，`zhoushangbing:feat/D-search-rive`）：本地库/搜索页/Rive 资产/部署与报告文档（D0~D4 部分），新增 `app/lib/data/local`、`app/lib/features/search`、`app/lib/rive`、`app/assets/rive`、`docs/*`、`tool/package.ps1` 并改 `docs/steps_extras.md`；未改 pubspec/入口/路由。
+>
+> 预检风险（验证时确认）：B 的 `app/pubspec.yaml` 要求 Dart `^3.13.7`，本机 Dart 为 3.13.2；C 需要 `flutter_local_notifications`，D 需要 `sqflite`/`path`/`path_provider`/`rive` 并注册 `assets/rive/`，两者均未加入 pubspec；三个模块均未接入 `main.dart`/`app.dart`/路由。
+
+| Step | 目标 | 涉及文件 | 完成判据 |
+|---|---|---|---|
+| 29 | 按 B → C → D 顺序合并 PR #1/#2/#3 到本地 `main`，不推送远端 | 三个 PR 涉及的文件（`app/**`、`docs/steps_core.md`、`docs/steps_extras.md`、`docs/*`、`tool/package.ps1`）、`docs/steps.md` 状态列；记忆文件留到 Step 31 | 产生 3 个独立 merge commit（`--no-ff`），工作区干净；若冲突立即停止并汇报 |
+| 30 | 做只读基线验证并评估“当前代码是否符合预期”：静态检查依赖/入口/路由/协议与预期缺口；在不改动仓库源码的前提下（必要时用临时副本）尝试 `flutter pub get`/`analyze`/`test` 并记录结果 | 只读检查仓库；临时副本仅放 `C:\Users\Administrator\AppData\Local\Temp\opencode\` | 输出验证结果与缺口清单（依赖、SDK 约束、路由/入口接入、模块完成度、文档状态一致性），给出结论与后续建议；不擅自修复 |
+| 31 | 仅在用户同意后，按既有方式追加本次会话记忆并同步 `index.md` 当前状态/日期指针；不重构已有内容（除非用户明确要求优化） | `memory/2026-12-22.md`（追加）、`memory/index.md`（追加当日指针与同步状态）、`docs/steps.md` 状态列 | 记忆记录实际合并/验证结果；若用户未授权则跳过并保留状态说明 |
 
 ---
 
