@@ -1,9 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'chat_controller.dart';
 import 'chat_message.dart';
 import 'chat_transport.dart';
+import 'group_controller.dart';
+import 'group_detail_page.dart';
+import 'group_member.dart';
+import 'group_repository.dart';
 import 'mock_chat_transport.dart';
+import 'notifiers/chat_inbox.dart';
+import 'inbox_demo_page.dart';
 import 'widgets/chat_input_bar.dart';
+import 'widgets/mock_connection_banner.dart';
+import 'widgets/group_message_bubble.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/time_divider.dart';
 
@@ -14,11 +25,23 @@ class ChatPage extends StatefulWidget {
     required this.convId,
     this.peerNickname = '云朵二号',
     this.createTransport,
-  });
+    this.group,
+    this.groupRepository,
+    this.onLeftGroup,
+    this.inbox,
+    this.onSimulateIncoming,
+    this.onSimulateOther,
+  }) : assert(group == null || groupRepository != null);
 
   final String convId;
   final String peerNickname;
   final ChatTransport Function()? createTransport;
+  final ChatGroup? group;
+  final GroupRepository? groupRepository;
+  final ValueChanged<String>? onLeftGroup;
+  final ChatInbox? inbox;
+  final VoidCallback? onSimulateIncoming;
+  final VoidCallback? onSimulateOther;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -28,6 +51,9 @@ class _ChatPageState extends State<ChatPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   late final ChatController _controller;
+  StreamSubscription? _inboxSubscription;
+  GroupController? _groupController;
+  int _simulatedSender = 0;
   int _lastCount = 0;
   bool _canSend = false;
   String? _simulationNotice;
@@ -35,6 +61,12 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.group case final group?) {
+      _groupController = GroupController(
+        group: group,
+        repository: widget.groupRepository!,
+      );
+    }
     final transport = widget.createTransport?.call() ?? MockChatTransport();
     _controller = ChatController(
       convId: widget.convId,
@@ -43,10 +75,21 @@ class _ChatPageState extends State<ChatPage> {
     );
     _lastCount = _controller.messages.length;
     _controller.addListener(_onMessagesChanged);
+    final inbox = widget.inbox;
+    if (inbox != null) {
+      _inboxSubscription = inbox.events.listen((notice) {
+        if (notice.convId == widget.convId) {
+          _controller.receiveMessage(notice.message);
+        }
+      });
+    }
   }
 
   List<ChatMessage> _examples() {
     final now = DateTime.now();
+    final peers = _groupController?.group.members
+        .where((member) => member.id != _groupController!.group.currentUserId)
+        .toList();
     const examples = [
       ('嗨，今天的课程结束了吗？', false, 12),
       ('刚结束！我准备去图书馆。', true, 10),
@@ -61,6 +104,15 @@ class _ChatPageState extends State<ChatPage> {
           id: 'sample-$i',
           content: examples[i].$1,
           isMine: examples[i].$2,
+          senderId: peers != null && peers.isNotEmpty
+              ? peers[(i ~/ 2) % peers.length].id
+              : null,
+          senderNickname: peers != null && peers.isNotEmpty
+              ? peers[(i ~/ 2) % peers.length].nickname
+              : null,
+          senderAvatar: peers != null && peers.isNotEmpty
+              ? peers[(i ~/ 2) % peers.length].avatar
+              : null,
           createdAt: now.subtract(Duration(minutes: examples[i].$3)),
         ),
     ];
@@ -106,24 +158,87 @@ class _ChatPageState extends State<ChatPage> {
   void _simulate(String action) {
     final transport = _controller.transport;
     if (transport is! MockChatTransport) return;
+    if (action == 'inbox') {
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const InboxDemoPage()));
+      return;
+    }
+    if (action == 'other') {
+      widget.onSimulateOther?.call();
+      return;
+    }
+    if (action == 'group') {
+      final demo = createDemoGroup();
+      Navigator.of(context).push(
+        MaterialPageRoute<String>(
+          builder: (_) => ChatPage(
+            convId: demo.group.id,
+            group: demo.group,
+            groupRepository: demo.repository,
+          ),
+        ),
+      );
+      return;
+    }
     String? notice;
     switch (action) {
+      case 'disconnect':
+        transport.connection.simulateDisconnect();
+        notice = '已模拟断线';
+      case 'restore':
+        transport.connection.restore();
+        notice = '已模拟恢复';
       case 'fail':
         transport.failNextSend();
         notice = '下一次发送将模拟失败';
       case 'receive':
-        transport.simulateIncoming();
-        notice = '已模拟收到消息';
+        if (transport.connection.isConnected) {
+          if (widget.onSimulateIncoming != null) {
+            widget.onSimulateIncoming!();
+            notice = '已模拟收到消息';
+            break;
+          }
+          final group = _groupController?.group;
+          final peers = group?.members
+              .where((m) => m.id != group.currentUserId)
+              .toList();
+          final sender = peers != null && peers.isNotEmpty
+              ? peers[_simulatedSender++ % peers.length]
+              : null;
+          transport.simulateIncoming(
+            senderId: sender?.id,
+            senderNickname: sender?.nickname,
+            senderAvatar: sender?.avatar,
+          );
+          notice = '已模拟收到消息';
+        } else {
+          notice = '请先恢复模拟连接';
+        }
       case 'ack':
         notice = transport.repeatLastAck() ? '已模拟重复确认' : '请先成功发送一条消息';
     }
     setState(() => _simulationNotice = notice);
   }
 
+  Future<void> _openGroupDetails() async {
+    final controller = _groupController;
+    if (controller == null) return;
+    final left = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => GroupDetailPage(controller: controller),
+      ),
+    );
+    if (!mounted || left != true) return;
+    widget.onLeftGroup?.call(controller.group.id);
+    if (mounted) Navigator.of(context).pop(controller.group.id);
+  }
+
   @override
   void dispose() {
+    unawaited(_inboxSubscription?.cancel());
     _controller.removeListener(_onMessagesChanged);
     _controller.dispose();
+    _groupController?.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -136,54 +251,97 @@ class _ChatPageState extends State<ChatPage> {
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
         leading: BackButton(onPressed: () => Navigator.of(context).maybePop()),
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.peerNickname),
-            if (_simulationNotice != null)
-              Text(_simulationNotice!,
-                  style: Theme.of(context).textTheme.labelSmall),
-          ],
+        title: GestureDetector(
+          onTap: _groupController == null ? null : _openGroupDetails,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_groupController?.group.name ?? widget.peerNickname),
+              if (_simulationNotice != null)
+                Text(
+                  _simulationNotice!,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+            ],
+          ),
         ),
         actions: [
+          if (_groupController != null)
+            IconButton(
+              tooltip: '群详情',
+              onPressed: _openGroupDetails,
+              icon: const Icon(Icons.info_outline),
+            ),
           if (_controller.transport is MockChatTransport)
             PopupMenuButton<String>(
               tooltip: '模拟消息操作',
               onSelected: _simulate,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'fail', child: Text('模拟下一次发送失败')),
-                PopupMenuItem(value: 'receive', child: Text('模拟收到对方消息')),
-                PopupMenuItem(value: 'ack', child: Text('模拟重复确认')),
+              itemBuilder: (_) => [
+                if (widget.inbox == null)
+                  const PopupMenuItem(value: 'inbox', child: Text('打开未读与通知演示')),
+                if (widget.onSimulateOther != null)
+                  const PopupMenuItem(
+                    value: 'other',
+                    child: Text('模拟学习群收到 3 条'),
+                  ),
+                if (widget.inbox == null)
+                  const PopupMenuItem(value: 'group', child: Text('打开模拟群聊')),
+                const PopupMenuItem(
+                  value: 'disconnect',
+                  child: Text('模拟断线并自动恢复'),
+                ),
+                const PopupMenuItem(value: 'restore', child: Text('立即模拟恢复')),
+                const PopupMenuItem(value: 'fail', child: Text('模拟下一次发送失败')),
+                const PopupMenuItem(value: 'receive', child: Text('模拟收到对方消息')),
+                const PopupMenuItem(value: 'ack', child: Text('模拟重复确认')),
               ],
             ),
         ],
       ),
       body: Column(
         children: [
-          Expanded(
-            child: ListView.builder(
-              controller: _scroll,
-              reverse: true,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: messages.length,
-              itemBuilder: (context, index) {
-                final chronologicalIndex = messages.length - 1 - index;
-                final message = messages[chronologicalIndex];
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_startsGroup(messages, chronologicalIndex))
-                      TimeDivider(time: message.createdAt, now: DateTime.now()),
-                    MessageBubble(
-                      key: ValueKey(message.id),
-                      message: message,
-                      onRetry: () => _controller.retry(message.id),
-                    ),
-                  ],
-                );
-              },
+          if (_controller.transport case final MockChatTransport transport)
+            AnimatedBuilder(
+              animation: transport.connection,
+              builder: (context, _) =>
+                  MockConnectionBanner(status: transport.connection.status),
             ),
+          Expanded(
+            child: messages.isEmpty
+                ? const Center(child: Text('暂无消息，发一条试试吧'))
+                : ListView.builder(
+                    controller: _scroll,
+                    reverse: true,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final chronologicalIndex = messages.length - 1 - index;
+                      final message = messages[chronologicalIndex];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_startsGroup(messages, chronologicalIndex))
+                            TimeDivider(
+                              time: message.createdAt,
+                              now: DateTime.now(),
+                            ),
+                          if (_groupController != null)
+                            GroupMessageBubble(
+                              key: ValueKey(message.id),
+                              message: message,
+                              onRetry: () => _controller.retry(message.id),
+                            )
+                          else
+                            MessageBubble(
+                              key: ValueKey(message.id),
+                              message: message,
+                              onRetry: () => _controller.retry(message.id),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
           ),
           ChatInputBar(
             controller: _input,

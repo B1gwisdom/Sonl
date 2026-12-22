@@ -12,6 +12,9 @@ class ChatMessage {
     this.clientMsgId,
     this.serverId,
     this.seq,
+    this.senderId,
+    this.senderNickname,
+    this.senderAvatar,
   });
 
   final String id;
@@ -22,6 +25,9 @@ class ChatMessage {
   final String? clientMsgId;
   final String? serverId;
   final int? seq;
+  final String? senderId;
+  final String? senderNickname;
+  final String? senderAvatar;
 
   ChatMessage copyWith({
     DateTime? createdAt,
@@ -38,6 +44,9 @@ class ChatMessage {
       clientMsgId: clientMsgId,
       serverId: serverId ?? this.serverId,
       seq: seq ?? this.seq,
+      senderId: senderId,
+      senderNickname: senderNickname,
+      senderAvatar: senderAvatar,
     );
   }
 }

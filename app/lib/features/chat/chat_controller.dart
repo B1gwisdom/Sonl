@@ -25,6 +25,9 @@ class ChatController extends ChangeNotifier {
 
   List<ChatMessage> get messages => List.unmodifiable(_messages);
 
+  /// 应用级消息入口已分发到当前会话时调用。
+  void receiveMessage(ChatMessage message) => _handleEvent(IncomingMessage(message));
+
   /// 返回是否接受了输入，接受后立即插入发送中的气泡。
   bool send(String input) {
     final content = input.trim();
