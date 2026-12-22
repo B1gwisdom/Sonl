@@ -4,8 +4,8 @@ import '../http/api_exception.dart';
 import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/user.dart';
-import '../utils/ids.dart';
 import 'auth_service.dart';
+import 'conversation_helpers.dart';
 
 /// 会话读取、成员校验与单聊会话复用（docs/protocol.md §2.4 / §3.5）。
 class ConversationService {
@@ -66,6 +66,63 @@ class ConversationService {
     }
   }
 
+  /// 更新已读进度（docs/protocol.md §3.5 / §4.4）：
+  /// `seq` 为非负整数，取 `min(seq, lastSeq)` 并与旧值取最大，单调不回退。
+  /// 返回写入后的已读序号与其他成员 ID（供广播 `msg.read`）。
+  ({int seq, List<String> recipientIds}) markRead({
+    required Object? convId,
+    required String userId,
+    required Object? seq,
+  }) {
+    if (convId is! String || convId.trim().isEmpty) {
+      throw ApiException.validation('convId 不能为空');
+    }
+    final cleanConvId = convId.trim();
+    requireMember(cleanConvId, userId);
+    if (seq is! int || seq < 0) {
+      throw ApiException.validation('seq 必须是非负整数');
+    }
+
+    final lastSeqRow = db.select(
+      'SELECT COALESCE(MAX(seq), 0) AS last_seq FROM messages WHERE conv_id = ?',
+      [cleanConvId],
+    ).first;
+    final lastSeq = lastSeqRow['last_seq'] as int;
+    final clamped = seq > lastSeq ? lastSeq : seq;
+
+    final int effective;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      final oldRow = db.select(
+        'SELECT last_read_seq FROM conversation_members '
+        'WHERE conv_id = ? AND user_id = ?',
+        [cleanConvId, userId],
+      ).first;
+      final old = oldRow['last_read_seq'] as int;
+      effective = clamped > old ? clamped : old;
+      if (effective != old) {
+        db.execute(
+          'UPDATE conversation_members SET last_read_seq = ? '
+          'WHERE conv_id = ? AND user_id = ?',
+          [effective, cleanConvId, userId],
+        );
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+
+    final memberRows = db.select(
+      'SELECT user_id FROM conversation_members WHERE conv_id = ? AND user_id != ?',
+      [cleanConvId, userId],
+    );
+    return (
+      seq: effective,
+      recipientIds: memberRows.map((row) => row['user_id'] as String).toList(),
+    );
+  }
+
   /// 按 `lastMsgAt` 倒序列出 [userId] 所在会话，字段见协议 §2.4。
   List<Conversation> listConversations(String userId) {
     final rows = db.select('''
@@ -115,38 +172,38 @@ class ConversationService {
     return rows.isEmpty ? null : rows.first['id'] as String;
   }
 
+  /// 复用或创建 [creatorId] 与 [peerId] 的单聊会话，并告知是否本次新建。
+  ({String id, bool created}) ensureSingleConversationWithStatus({
+    required String creatorId,
+    required String peerId,
+  }) {
+    final existing = findSingleConversationId(creatorId, peerId);
+    if (existing != null) return (id: existing, created: false);
+
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      final convId = insertSingleConversationRows(
+        db,
+        creatorId: creatorId,
+        peerId: peerId,
+      );
+      db.execute('COMMIT');
+      return (id: convId, created: true);
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
   /// 复用或创建 [creatorId] 与 [peerId] 的单聊会话，返回会话 ID。
   String ensureSingleConversation({
     required String creatorId,
     required String peerId,
   }) {
-    final existing = findSingleConversationId(creatorId, peerId);
-    if (existing != null) return existing;
-
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final convId = generateId('conv_');
-    db.execute('BEGIN IMMEDIATE');
-    try {
-      db.execute(
-        'INSERT INTO conversations '
-        '(id, type, name, avatar, owner_id, last_msg_at, created_at) '
-        "VALUES (?, 'single', NULL, NULL, NULL, NULL, ?)",
-        [convId, now],
-      );
-      for (final userId in [creatorId, peerId]) {
-        db.execute(
-          'INSERT INTO conversation_members '
-          '(conv_id, user_id, role, joined_at, last_read_seq) '
-          "VALUES (?, ?, 'member', ?, 0)",
-          [convId, userId, now],
-        );
-      }
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
-    return convId;
+    return ensureSingleConversationWithStatus(
+      creatorId: creatorId,
+      peerId: peerId,
+    ).id;
   }
 
   Conversation _buildConversation(

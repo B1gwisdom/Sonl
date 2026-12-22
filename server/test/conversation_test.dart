@@ -114,13 +114,13 @@ void main() {
       final (s1, b1) = await call('GET', '/api/conversations');
       expect(s1, 401);
       expect(b1['code'], 'AUTH_INVALID');
-      final (s2, b2) =
-          await call('GET', '/api/conversations/conv_x/messages');
+      final (s2, b2) = await call('GET', '/api/conversations/conv_x/messages');
       expect(s2, 401);
       expect(b2['code'], 'AUTH_INVALID');
     });
 
-    test('会话列表字段完整：peer/members/lastMessage/lastSeq/unread/lastMsgAt', () async {
+    test('会话列表字段完整：peer/members/lastMessage/lastSeq/unread/lastMsgAt',
+        () async {
       final alice = await register('alice');
       final bob = await register('bob');
       final convId = newConversation(alice.userId, bob.userId);
@@ -154,8 +154,7 @@ void main() {
 
       final (_, bobBody) =
           await call('GET', '/api/conversations', token: bob.token);
-      final bobConv =
-          (bobBody['data'] as List).first as Map<String, dynamic>;
+      final bobConv = (bobBody['data'] as List).first as Map<String, dynamic>;
       expect((bobConv['peer'] as Map)['id'], alice.userId);
       expect(bobConv['unread'], 2);
     });
@@ -289,8 +288,7 @@ void main() {
       expect(s1, 403);
       expect(b1['code'], 'FORBIDDEN');
 
-      final (s2, b2) =
-          await getMessages('conv_missing', alice.token);
+      final (s2, b2) = await getMessages('conv_missing', alice.token);
       expect(s2, 404);
       expect(b2['code'], 'NOT_FOUND');
 

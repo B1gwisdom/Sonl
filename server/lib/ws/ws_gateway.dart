@@ -11,6 +11,7 @@ import '../services/auth_service.dart';
 import 'connection_registry.dart';
 import 'frames.dart';
 import 'handlers/message_handler.dart';
+import 'handlers/read_handler.dart';
 
 /// WS 网关的时间参数，测试中可缩短以加速超时用例。
 class WsGatewayOptions {
@@ -38,6 +39,7 @@ class WsGateway {
     required this.registry,
     this.options = const WsGatewayOptions(),
     this.messageHandler,
+    this.readHandler,
   });
 
   final Database db;
@@ -45,12 +47,10 @@ class WsGateway {
   final ConnectionRegistry registry;
   final WsGatewayOptions options;
   final MessageHandler? messageHandler;
+  final ReadHandler? readHandler;
 
   Timer? _sweepTimer;
   bool _disposed = false;
-
-  /// 已处理过"断开后清理"的连接，避免重复广播离线。
-  final Set<WsConnection> _finalized = {};
 
   Handler get handler => webSocketHandler(_onConnection);
 
@@ -60,9 +60,6 @@ class WsGateway {
     _disposed = true;
     _sweepTimer?.cancel();
     _sweepTimer = null;
-    for (final connection in registry.all.toList()) {
-      _finalized.add(connection);
-    }
     await registry.closeAll();
   }
 
@@ -175,16 +172,16 @@ class WsGateway {
             connectedAt: now,
           );
 
-          // 同账号旧连接：先发 err(AUTH_REPLACED) 并以 4002 关闭，再登记新连接。
+          // 同账号旧连接：先登记新连接，再向旧连接发 err(AUTH_REPLACED) 并以
+          // 4002 关闭；否则旧连接关闭触发的收尾会把旧连接当成当前连接而误广播离线。
           final previous = registry.connectionOf(user.id);
+          connection = newConnection;
+          registry.register(newConnection);
           if (previous != null && !identical(previous, newConnection)) {
             previous.sendError('AUTH_REPLACED', '账号已在其他设备登录');
             unawaited(previous.close(WsCloseCodes.replaced, 'replaced'));
             finalize(previous);
           }
-
-          connection = newConnection;
-          registry.register(newConnection);
 
           db.execute(
             'UPDATE users SET last_seen_at = ? WHERE id = ?',
@@ -198,8 +195,7 @@ class WsGateway {
         // ---------- 已认证阶段 ----------
         switch (frame.t) {
           case 'auth':
-            sendError('VALIDATION_ERROR', '已认证，无需重复发送 auth',
-                refId: frame.id);
+            sendError('VALIDATION_ERROR', '已认证，无需重复发送 auth', refId: frame.id);
           case 'ping':
             sendRaw('pong', d: {'ts': frame.d['ts']}, id: frame.id);
           case 'msg.send':
@@ -208,6 +204,13 @@ class WsGateway {
                   refId: frame.id);
             } else {
               messageHandler!.handleSend(connection!, frame);
+            }
+          case 'msg.read':
+            if (readHandler == null) {
+              sendError('VALIDATION_ERROR', '暂不支持的帧类型：${frame.t}',
+                  refId: frame.id);
+            } else {
+              readHandler!.handleRead(connection!, frame);
             }
           default:
             sendError('VALIDATION_ERROR', '暂不支持的帧类型：${frame.t}',
@@ -237,7 +240,8 @@ class WsGateway {
     for (final connection in registry.all.toList()) {
       if (connection.closed) continue;
       if (connection.lastActivityAt <= cutoff) {
-        unawaited(connection.close(WsCloseCodes.heartbeatTimeout, 'heartbeat timeout'));
+        unawaited(connection.close(
+            WsCloseCodes.heartbeatTimeout, 'heartbeat timeout'));
         _finalizeConnection(connection);
       }
     }
@@ -245,7 +249,6 @@ class WsGateway {
 
   /// 断开收尾：仅当连接仍是该用户当前连接时移除并广播离线，重复调用安全。
   void _finalizeConnection(WsConnection connection) {
-    if (!_finalized.add(connection)) return;
     connection.closed = true;
     final removed = registry.unregister(connection);
     if (removed) {
