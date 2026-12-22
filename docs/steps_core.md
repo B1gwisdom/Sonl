@@ -11,8 +11,8 @@
 
 | Step | 对应阶段 | 内容 | 状态 |
 |---|---|---|---|
-| B0 | M0 | Flutter 工程骨架与依赖 | ⏳ 待开始 |
-| B1 | M0 | 主题设计系统与视觉规范 | ⏳ 待开始 |
+| B0 | M0 | Flutter 工程骨架与依赖 | ✅ 2026-12-21 |
+| B1 | M0 | 主题设计系统与视觉规范 | ✅ 2026-12-21（模板像素级对照待补） |
 | B2 | M0 | 通用组件库（≥8 个） | ⏳ 待开始 |
 | B3 | M1 | 网络层与仓储接口 | ⏳ 待开始 |
 | B4 | M1 | 登录、注册、自动登录 | ⏳ 待开始 |
@@ -85,3 +85,27 @@
 - 完成判据：未登录访问深链跳登录；每页有空/加载/错误三态；深色模式下文字对比度达标。
 - 依赖：B4、B5。
 - 评分项：样式 10、AC-07、AC-08、AC-09。
+
+---
+
+## 本轮执行计划（B0 细化，2026-12-21 起）
+
+> 状态：执行中（B0、B1 已完成，下一步 B2）。确认后按 B0.1 → B0.5 顺序执行，每完成一步先汇报再进入下一步。
+
+| Step | 内容 | 涉及文件 | 完成判据 | 状态 |
+|---|---|---|---|---|
+| B0.1 | 创建 Flutter 工程（android/windows） | `app/`（`flutter create` 产物） | `app/` 生成，可被 Flutter 工具识别 | ✅ 2026-12-21 |
+| B0.2 | 依赖与 lint 配置 | `app/pubspec.yaml`、`app/analysis_options.yaml` | `flutter pub get` 成功；含 riverpod / go_router / dio / shared_preferences | ✅ 2026-12-21 |
+| B0.3 | 目录骨架与环境配置 | `app/lib/core/**`、`app/lib/data/**`、`app/lib/features/**`、`app/assets/**`、`core/config/env.dart` | 目录齐全；`API_BASE` 可用 `--dart-define` 覆盖，`WS_BASE` 自动派生 | ✅ 2026-12-21 |
+| B0.4 | 入口与占位首页 | `app/lib/main.dart`、`app/lib/app.dart`、`app/test/smoke_test.dart`、`AndroidManifest.xml`（应用名 Sonl） | 占位页显示 Sonl 与当前 `API_BASE`；`flutter test` 通过 | ✅ 2026-12-21 |
+| B0.5 | 验证、登记与分支 | `docs/steps_core.md`、`memory/`（新建） | `flutter analyze` 0 error；Windows 桌面构建成功；建 `feat/B-shell` 分支；B0 状态改 ✅ | ✅ 2026-12-21 |
+
+**本轮约定与决策点**
+
+1. 验证平台：本机 `flutter doctor` 显示 Android toolchain 缺失（未定位 Android SDK），B0 先用 Windows 桌面验证占位页；安卓真机/模拟器待配置 SDK 后或借用 D 的机器。
+2. 依赖版本：用 `flutter pub add` 解析与 Flutter 3.47.8 / Dart 3.13.7 兼容的最新版，不手写版本号。
+3. 不引入代码生成（json_serializable / freezed），模型手写 `fromJson`，降低复杂度。
+4. 分支 `feat/B-shell`，提交信息 `B: ...`；是否 push 到远端按用户确认。
+5. 按 `AGENTS.md` 新建 `memory/2026-12-21.md` 与 `memory/index.md` 记录本次会话，不优化已有内容。
+6. `docs/steps.md` 总览由 A 维护，本轮不改。
+
