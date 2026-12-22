@@ -18,3 +18,9 @@
 - 完成部署与报告准备：`docs/deploy.md`、`tool/package.ps1`、`docs/acceptance.md`、`docs/report.md` 初稿、`docs/local-search.md`、`docs/rive/README.md`。
 - 所有新增 Dart 文件通过 `dart format` 语法检查；未修改 A/B/C 任何文件。
 - 待办：B 建好 `app/` 后补依赖与路由；C 接入本地仓储；真机打包与 FTP 上传需用户确认后执行。
+
+## 2026-12-22
+
+- 用 Rive 官方 Web Runtime 加载四个 `.riv` 做可视化验收，发现 OpenRive 默认字体不含 CJK 字形，内嵌中文文本被渲染成方块，且每个文件因内嵌字体膨胀到约 344 KB。
+- 修复：从四个 OpenRive 工程中移除中文文本对象及对应关键帧，图形重新居中，重新导出并复验；四个 `.riv` 体积降至 1.3~2.5 KB，画面干净无乱码，`diagnose_project` 全部 `valid=true`，状态机/触发输入/listener 契约不变。
+- 更新 `docs/rive/README.md` 与 `docs/rive/rive-projects.json`，明确「动画纯图形、文案由 UI 层提供」的设计约定；在工作区生成独立预览页 `rive-preview.html` 供直观查看。

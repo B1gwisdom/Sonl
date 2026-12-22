@@ -8,10 +8,12 @@
 
 | 文件 | 场景 | 状态机 | 触发输入（trigger） | 说明 |
 |---|---|---|---|---|
-| `app/assets/rive/login_success.riv` | 登录成功 | `LoginSM` | `play` | 粉色徽章 + 对勾弹入、光晕扩散、文字淡入 |
+| `app/assets/rive/login_success.riv` | 登录成功 | `LoginSM` | `play` | 粉色徽章 + 对勾弹入、光晕扩散 |
 | `app/assets/rive/empty_state.riv` | 会话/搜索空态 | `EmptySM` | `poke` | 聊天气泡漂浮、三点呼吸，点击轻弹 |
-| `app/assets/rive/send_delight.riv` | 发送消息成功 | `SendSM` | `burst` | 星形迸发、中心心跳、文字淡入 |
+| `app/assets/rive/send_delight.riv` | 发送消息成功 | `SendSM` | `burst` | 五角星轻摆、四角星迸发、中心弹跳 |
 | `app/assets/rive/bell.riv` | 通知铃铛 | `BellSM` | `ring` | 铃身摇摆、红点脉冲，点击放大反馈 |
+
+> 设计约定：`.riv` 内只放纯图形动画，不内嵌中文字体/文案，避免 OpenRive 默认字体缺 CJK 字形导致方块乱码，也便于多语言与 UI 解耦。文案由 Flutter/页面层在动画旁展示。
 
 每个文件都包含：
 
