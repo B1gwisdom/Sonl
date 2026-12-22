@@ -5,8 +5,9 @@
 ## 现状快照（2026-12-22）
 
 - 技术栈：Flutter 客户端 `app/`（未创建）+ Dart shelf 服务端 `server/`；4 人分工：A 服务端 / B 框架账号 / C 聊天 / D 搜索+Rive+部署+报告。
-- 仓库：`main` 含 D3 A 部分（Step 18~23）与 D3 收尾修复（Step 24~28，2026-12-22），与 `origin/main` 一致。
+- 仓库：`main` 含 D3 A 部分（Step 18~23）与 D3 收尾修复（Step 24~28，2026-12-22），与 `origin/main` 一致；`docs/steps.md` 与 `docs/steps_server.md` 已精简，已完成明细移入 `docs/archive/steps-2026-12-22.md`。
 - 服务端 A0~A5 + A3b 已上线：账号鉴权、WS 网关/心跳（同账号重连不误广播离线 `presence`）、单聊/群聊 `msg.send→ack/new`、`msg.read`、好友 REST（搜索/申请/同意/拒绝/列表/删除）+ `friend.request`、建群/成员管理（仅群主本人退群转移群主）+ `conversation.new`、会话/消息分页与 `afterSeq` 补拉 REST；seed 为 3 账号互为好友 + 3 单聊 + 1 三人群 + 50 条历史（`SONL_SEED_MESSAGE_COUNT` 可扩容）；`dart analyze` 0 issue、`dart test` 80 项通过、`dart format` 通过。
+- 上下文加载：默认只读本文件 + `memory/index.md` + `docs/steps.md`（当前待办）；**已完成步骤明细在 `docs/archive/`，默认不读**，仅在查历史细节时按需查阅。
 - 协议 `docs/protocol.md` 已冻结（未实现的仅 `typing`）；逐日任务见 `docs/plan.md`。
 
 ## 目录速查
@@ -27,7 +28,7 @@
 | 聊天核心 | `docs/protocol.md` §4 + `docs/steps_chat.md` | `docs/development.md` §4.2 |
 | 搜索/Rive/安卓/报告 | `docs/steps_extras.md` + `docs/development.md` §8 | `docs/requirements.md` §9 |
 | 排期/今日任务 | `docs/plan.md` 当天卡片 + `docs/steps.md` | `docs/handbook.md` |
-| 历史细节 | `docs/archive/` | `memory/archive/` |
+| 历史细节（按需） | `docs/archive/`（默认不加载） | `memory/archive/` |
 
 ## 常用命令
 
@@ -47,3 +48,4 @@ curl.exe --noproxy "*" http://127.0.0.1:8080/api/health
 - 目录独占：A `server/`；B `app/lib/core/{theme,router,network,storage,widgets}` 等；C `app/lib/core/ws`、`notifications`、`features/chat`；D `app/lib/data/local`、`features/search`、`assets/rive`、`android`、`docs/report.md`。
 - 改任何文件前先方案 + `docs/steps.md` + 等确认；禁止未经告知执行 adb；`memory/` 规则见 `AGENTS.md`。
 - 可信度：代码与测试 > `docs/protocol.md` > `steps_*.md` > 排期/历史。
+- 已完成步骤明细已归档，不默认读入上下文；只在用户要求或排查历史时查阅 `docs/archive/`。
