@@ -59,7 +59,7 @@
 | 39 | C3/C4 | 群聊与未读横幅通知接入 | ✅ 2026-12-23 |
 | 40 | D1 | 本地落库与离线同步接入 | ✅ 2026-12-23 |
 | 41 | D2 | 搜索页接线与定位测试 | ✅ 2026-12-23 |
-| 42 | 集成收尾 | 阶段回归验证与文档同步 | ⏳ 待开始 |
+| 42 | 集成收尾 | 阶段回归验证与文档同步 | ✅ 2026-12-23 |
 
 ## 已完成批次（已归档）
 
@@ -154,3 +154,5 @@
 - 2026-12-23：Step 39 完成：新增 `WsInboxBridge` 将全局 `msg.new`/`conversation.new` 解析为收件箱通知（群名/发送者解析、自己的消息忽略）；`ApiGroupRepository` 用 REST 接群详情的好友列表/邀请/退群；`ChatRoutePage` 加载会话元数据，群聊传入真实群成员与 `GroupRepository`，历史与实时消息带发送者昵称/头像，进入会话清零未读并上报已读；`App` 挂载 `InboxBannerHost` 实现非当前会话横幅跳转；`HomeShell` 消息 Tab 与 `ConversationListPage` 接入统一未读角标并清零；本地通知接 `AndroidNotificationBackend`，权限不可用时降级为角标；新增 4 项单测，全量 `flutter test` 61 项通过，`flutter analyze` 0 error（23 条 info）。
 - 2026-12-23：Step 40 完成：`LocalMessageRepository` 接入 `ChatController` 发送/ACK/失败/重试/接收钩子与 `ChatRoutePage`（乐观落库、ACK 更新 seq/状态、失败标记、接收/补拉幂等写入、会话预览与未读更新、断网优先读本地历史）；`AppDatabase` 支持 `databasePath` 便于测试；`MessageDao.pageLocal` 已确认消息按 seq 升序、未确认消息排在末尾；新增本地仓储与控制器钩子单测 4 项；全量 `flutter test` 65 项通过，`flutter analyze` 0 error。
 - 2026-12-23：Step 41 完成：`/search` 路由支持 `?q=&convId=`，聊天页工具栏新增会话内搜索入口、`/chat/:convId?msgId=` 高亮并滚动定位命中消息；搜索控制器内置 300ms 防抖、竞态丢弃与旧结果清空；搜索页修复清空按钮刷新、点击跳转保留返回栈并携带 `msgId`；新增 `sqflite_common_ffi` dev 依赖与搜索 DAO/控制器/页面 10 项单测；全量 `flutter test` 75 项通过，`flutter analyze` 0 error。
+- 2026-12-23：Step 42 完成：`app` 全量 `flutter test` 75 项通过、`flutter analyze` 0 error（仅 info）；`server` `dart analyze` 0 issue、`dart test` 80 项通过；本地启动服务端并用临时脚本完成 E2E（demo1/2/3 WS `auth.ok`、单聊 ack/new、`clientMsgId` 幂等、群聊三方扇出、重登后 `afterSeq` 补拉、`msg.read` 广播、`beforeSeq` 分页，输出 `E2E OK`）；同步 `steps_core.md`/`steps_chat.md`/`steps_extras.md`/`agent-context.md`/`rive/README.md`/`local-search.md` 状态，追加 `memory/2026-12-23.md` 并同步 `memory/index.md`；未推送远端。
+- 2026-12-23：D1~D3 范围补齐（Step 32~42）全部完成；D4~D7、B6/B7 完整打磨、C5 P2/C6/C7、A6/A7 留后续。

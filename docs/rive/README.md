@@ -60,10 +60,10 @@ SonlRiveView(
 
 ## 4. 需要在 pubspec 注册的资源
 
-`app/pubspec.yaml` 由 B 维护；D 不修改。请 B 在 `flutter: assets:` 中加入：
+`app/pubspec.yaml` 由 B 维护；D 不修改。集成修复 Step 32（2026-12-23）已在 `flutter: assets:` 中注册：
 
 ```yaml
 - assets/rive/
 ```
 
-依赖：`rive: ^0.13.0`（本组件与 0.13.x 的 `StateMachineController` / `SMITrigger` / `RiveAnimation` API 兼容；0.14.x 已移除这些旧 API，本项目固定 0.13.x）。
+依赖：`rive: ^0.13.0`（本组件与 0.13.x 的 `StateMachineController` / `SMITrigger` / `RiveAnimation` API 兼容；0.14.x 已移除这些旧 API，本项目固定 0.13.x）。Step 32 已验证组件在 `rive ^0.13.0` 下可编译（`flutter analyze` 0 error），四处业务接入留待 D4。

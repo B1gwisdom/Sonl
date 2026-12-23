@@ -1,7 +1,7 @@
 # D 部分：本地持久化与搜索接入说明（D0~D2）
 
-> 状态：代码已落地，等待 B 的 `app/` 工程骨架与 C 的聊天页接入后联调。  
-> 原则：D 只写 `app/lib/data/local/`、`app/lib/data/repositories/local_message_repository.dart`、`app/lib/features/search/`，不修改 B/C 文件。
+> 状态：2026-12-23 集成修复 Step 40~41 已完成接线：本地落库接入 C 的发送/ACK/接收/补拉链路，`/search` 路由、首页与聊天页会话内搜索入口、`msgId` 定位高亮均已可用，DAO/控制器/页面单测通过（`sqflite_common_ffi` dev 依赖）。真机断网重开与搜索定位待 D5/D6 验证。  
+> 原则：D 只写 `app/lib/data/local/`、`app/lib/data/repositories/local_message_repository.dart`、`app/lib/features/search/`，不修改 B/C 文件（集成修复阶段经用户授权跨目录接线）。
 
 ## 1. 已实现文件
 
@@ -80,9 +80,10 @@ final page = await repo.pageLocal(convId, beforeSeq: oldestSeq, limit: 30);
 - 关键字中的 `%`、`_` 已转义，避免通配符误匹配；
 - 1 万条消息目标 500ms 内返回（LIKE 查询 + 限制每组 50 条）。
 
-## 6. 待联调项
+## 6. 联调状态
 
-- [ ] B 建好 `app/` 后运行 `flutter pub get` / `analyze`
-- [ ] B 注册 `/search` 路由并在会话列表放搜索入口
-- [ ] C 在 WS ACK / new / 补拉处调用仓储
+- [x] B 建好 `app/` 后运行 `flutter pub get` / `analyze`
+- [x] B 注册 `/search` 路由并在会话列表放搜索入口（另支持 `/search?q=&convId=` 与聊天页会话内搜索入口）
+- [x] C 在 WS ACK / new / 补拉处调用仓储
+- [x] 点击消息跳转 `/chat/:convId?msgId=` 并高亮/滚动定位（2026-12-23 单测验证）
 - [ ] 真机验证断网重开与搜索定位
