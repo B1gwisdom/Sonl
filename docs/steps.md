@@ -6,31 +6,12 @@
 > 历史明细：D1/D2 见 `docs/archive/steps-2026-12-21.md`；方案 B、D3 与 A 部分已完成明细见 `docs/archive/steps-2026-12-22.md`；逐日任务见 `docs/plan.md`。
 > 维护规则：本文件只保留总览、待办与归档索引；**已完成步骤明细默认不加载**，仅在需要查历史时按需查阅 `docs/archive/`。
 
-## 文档体系
+## 文档入口
 
-| 文档 | 用途 | 维护人 |
-|---|---|---|
-| `docs/agent-context.md` | Agent/新人最小入口：当前状态、任务路由表、常用命令 | A |
-| `docs/steps.md`（本文件） | 总览、里程碑、分部索引、当前计划 | 队长 A |
-| `docs/steps_server.md` | A 部分可执行步骤（A0 ~ A7，含已完成摘要） | A |
-| `docs/steps_core.md` | B 部分可执行步骤（B0 ~ B7） | B |
-| `docs/steps_chat.md` | C 部分可执行步骤（C0 ~ C7） | C |
-| `docs/steps_extras.md` | D 部分可执行步骤（D0 ~ D7） | D |
-| `docs/requirements.md` | 需求文档：评分映射、功能/非功能需求、分工、验收清单 | 全员评审 |
-| `docs/development.md` | 统一开发文档：结构、启动、边界、规范、发布、排障 | 全员 |
-| `docs/protocol.md` | 通信协议与数据模型（冻结，唯一真相源） | A |
-| `docs/plan.md` | 逐日排期（D1~D8）：每日目标、时间块、分工、晚集成检查点、兜底 | 全员 |
-| `docs/handbook.md` | 协作与演示手册：新手 Git 指南、砍需求顺序、演示脚本、答辩问答 | 全员 |
-| `docs/archive/` | 已完成清单与历史记录归档（默认不加载，按需查） | — |
-| `docs/timeline.md` | 旧时间线入口（跳转到 `docs/plan.md` / `docs/handbook.md`） | — |
-
-> 本文件只保留总览与索引，不重复各步细节；每一步的“目标 / 涉及文件 / 完成判据”看对应分部文件或归档，逐日任务与评分进度看 `docs/plan.md`。
-
-## 当前入口
-
-- 今天/接下来做什么：`docs/plan.md` 对应日期卡片
+- **全量文档目录**（每篇用途 / 读者 / 维护人 / 默认必读）：[`docs/index.md`](index.md)
+- Agent / 新人最小入口：`docs/agent-context.md`
+- 今天 / 接下来做什么：`docs/plan.md` 对应日期卡片
 - 未完成步骤：`docs/steps_server.md`（A6、A7）与 `steps_core/chat/extras.md`
-- Agent 任务入口：`docs/agent-context.md`
 - 已完成明细归档（**默认不读**，仅查历史时按需打开）：
   - `docs/archive/steps-2026-12-21.md`：D1/D2、A0~A3 明细
   - `docs/archive/steps-2026-12-22.md`：方案 B（Step 11~17）、D3 A 部分（Step 18~23）、D3 收尾修复（Step 24~28）、A 部分已完成步骤明细
@@ -60,6 +41,10 @@
 | 40 | D1 | 本地落库与离线同步接入 | ✅ 2026-12-23 |
 | 41 | D2 | 搜索页接线与定位测试 | ✅ 2026-12-23 |
 | 42 | 集成收尾 | 阶段回归验证与文档同步 | ✅ 2026-12-23 |
+| 43 | 文档目录 | 新建 `docs/index.md` 文档总目录 | ✅ 2026-12-23 |
+| 44 | 文档导航 | 收敛 README/入口/步骤的重复导航 | ✅ 2026-12-23 |
+| 45 | 文档标注 | 标注历史/专项文档并校验链接 | ✅ 2026-12-23 |
+| 46 | 文档收尾 | 追加会话记忆并复核改动 | ✅ 2026-12-23 |
 
 ## 已完成批次（已归档）
 
@@ -136,6 +121,20 @@
 
 ---
 
+## 文档导航优化计划（待确认，2026-12-23，Step 43~46）
+
+> 目标：不移动、不改名现有文档，避免破坏课程材料与历史链接；只做“总目录 + 去重导航 + 边缘标注”，解决文档多、入口散、一眼看去乱的问题。
+> 不做：删除文档、重写需求/协议/步骤正文、改变 `docs/archive/` 归档结构；如后续需要再单独出方案。
+
+| Step | 目标 | 涉及文件 | 完成判据 |
+|---|---|---|---|
+| 43 | 新建文档总目录：按「入口导航 / 需求与契约 / 开发与实现 / 计划与步骤 / 交付与验收 / 专项说明 / 归档」分类，逐条说明每个 `.md` 讲什么、给谁看、何时更新、是否默认必读 | `docs/index.md` | 覆盖 `docs/` 及子目录全部 `.md`；含按角色/任务速查表；与 `docs/archive/` 关系说明清楚 |
+| 44 | 收敛重复导航：总目录作为唯一全量导航，其余入口只保留最小指路，避免三处重复维护；同步修正 `README.md` 过期的进度快照 | `README.md`、`docs/agent-context.md`、`docs/steps.md` | README 文档导航指向总目录并保留核心入口；agent-context 引用总目录；steps 的「文档体系」表改为指向总目录；README 进度与 2026-12-23 现状一致 |
+| 45 | 标注历史/专项文档：给历史跳转页加说明头，并在总目录归类；不移动、不改名；检查全部 Markdown 相对链接 | `docs/timeline.md`、`docs/index.md`（检查其他文档仅按需小修） | `timeline.md` 明确为“历史跳转页，仅防断链”；专项/交付/历史文档在目录中有清晰定位；相对链接检查无失效 |
+| 46 | 收尾：追加本次会话记忆并同步索引；复核文档改动范围 | `memory/2026-12-23.md`、`memory/index.md` | 记录实际改动；`git diff --stat` 仅涉及计划内文件；是否优化记忆按用户明确指示（默认不优化） |
+
+---
+
 ## 执行记录
 
 - 2026-12-21：D1/D2（Step 3、4.1~4.4.5，含 A0~A3）完成 → 明细见 `docs/archive/steps-2026-12-21.md`。
@@ -156,3 +155,4 @@
 - 2026-12-23：Step 41 完成：`/search` 路由支持 `?q=&convId=`，聊天页工具栏新增会话内搜索入口、`/chat/:convId?msgId=` 高亮并滚动定位命中消息；搜索控制器内置 300ms 防抖、竞态丢弃与旧结果清空；搜索页修复清空按钮刷新、点击跳转保留返回栈并携带 `msgId`；新增 `sqflite_common_ffi` dev 依赖与搜索 DAO/控制器/页面 10 项单测；全量 `flutter test` 75 项通过，`flutter analyze` 0 error。
 - 2026-12-23：Step 42 完成：`app` 全量 `flutter test` 75 项通过、`flutter analyze` 0 error（仅 info）；`server` `dart analyze` 0 issue、`dart test` 80 项通过；本地启动服务端并用临时脚本完成 E2E（demo1/2/3 WS `auth.ok`、单聊 ack/new、`clientMsgId` 幂等、群聊三方扇出、重登后 `afterSeq` 补拉、`msg.read` 广播、`beforeSeq` 分页，输出 `E2E OK`）；同步 `steps_core.md`/`steps_chat.md`/`steps_extras.md`/`agent-context.md`/`rive/README.md`/`local-search.md` 状态，追加 `memory/2026-12-23.md` 并同步 `memory/index.md`；未推送远端。
 - 2026-12-23：D1~D3 范围补齐（Step 32~42）全部完成；D4~D7、B6/B7 完整打磨、C5 P2/C6/C7、A6/A7 留后续。
+- 2026-12-23：文档导航优化（Step 43~46）完成：新增 `docs/index.md` 总目录（覆盖全部 21 篇 Markdown）；README/agent-context/steps/development 收敛到总目录并同步 README 现状；`timeline.md` 标注历史跳转页；相对链接校验 45 条 0 失效；追加记忆并同步 `memory/index.md`（未优化既有记忆）。

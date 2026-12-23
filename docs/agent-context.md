@@ -9,21 +9,21 @@
 - 客户端 `app/`：B0~B5 + B7 初版（登录/注册/自动登录/路由守卫、三 Tab、会话/好友/群/申请/建群、搜索入口）、C0~C4 初版（真实 WS 客户端/重连、单聊/群聊收发与失败重试、群详情 REST、未读角标/应用内横幅/本地通知）、D0~D3（本地 SQLite 落库同步、搜索页 `/search` 分组高亮与 `msgId` 定位、4 个 Rive 资产编译通过）；`flutter test` 75 项通过，`flutter analyze` 0 error。
 - 未做（留后续）：B6 个人/编辑资料/设置页、B7 完整打磨、C5 P2（输入中/已读展示）、C6/C7、D4 Rive 四处集成、D5 安卓打包与真机验证、D6 验收、D7 报告、A6/A7。
 - 服务端 A0~A5 + A3b 已上线：账号鉴权、WS 网关/心跳（同账号重连不误广播离线 `presence`）、单聊/群聊 `msg.send→ack/new`、`msg.read`、好友 REST（搜索/申请/同意/拒绝/列表/删除）+ `friend.request`、建群/成员管理（仅群主本人退群转移群主）+ `conversation.new`、会话/消息分页与 `afterSeq` 补拉 REST；seed 为 3 账号互为好友 + 3 单聊 + 1 三人群 + 50 条历史（`SONL_SEED_MESSAGE_COUNT` 可扩容）；`dart analyze` 0 issue、`dart test` 80 项通过、`dart format` 通过。
-- 上下文加载：默认只读本文件 + `memory/index.md` + `docs/steps.md`（当前待办）；**已完成步骤明细在 `docs/archive/`，默认不读**，仅在查历史细节时按需查阅。
+- 上下文加载：默认只读本文件 + `memory/index.md` + `docs/steps.md`（当前待办）；完整文档目录见 `docs/index.md`；**已完成步骤明细在 `docs/archive/`，默认不读**，仅在查历史细节时按需查阅。
 - 协议 `docs/protocol.md` 已冻结（未实现的仅 `typing`）；逐日任务见 `docs/plan.md`。
 
 ## 目录速查
 
 - `server/`：Dart 服务端（A 独占）——`bin/`、`lib/{rest,ws,services,models,db,middleware,http}/`、`test/`、`tool/seed.dart`。
 - `app/`：Flutter 客户端（B/C/D，分层见 `docs/development.md` §2/§6；`lib/core/{theme,router,network,storage,widgets,ws,notifications}`、`lib/features/{splash,auth,home,contacts,groups,chat,search}`、`lib/data/{models,repositories,local}`、`lib/rive/`）。
-- `docs/`：全部项目文档——入口、需求、协议（`protocol.md` 为唯一真相源）、开发、步骤、排期、手册、归档与 `require.docx`。
+- `docs/`：全部项目文档——完整分类与说明见唯一全量目录 `docs/index.md`；`protocol.md` 为唯一真相源；归档默认不加载。
 - 根目录：`README.md`、`LICENSE`、`AGENTS.md`（本地规则，已 gitignore）、`memory/`（本地记忆）、`app/`、`server/`。
 
 ## 任务 → 最小必读
 
 | 任务 | 先读 | 再按需 |
 |---|---|---|
-| 任何开场 | 本文件 + `memory/index.md` | 当日 `memory/YYYY-MM-DD.md` |
+| 任何开场 | 本文件 + `memory/index.md` | `docs/index.md`（按任务查文档）、当日 `memory/YYYY-MM-DD.md` |
 | 服务端接口/WS | `docs/protocol.md` §1~§4 + 相关 `server/` 代码 | 协议 §5~§6、`docs/development.md` §4.3 |
 | 改协议/模型 | `docs/protocol.md` 全文 | A 升版本并通知全员 |
 | 客户端框架/UI | `docs/development.md` §2/§4.2/§6/§7 + `docs/steps_core.md` | `docs/requirements.md` §5 |

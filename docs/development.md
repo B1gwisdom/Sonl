@@ -13,21 +13,14 @@
 
 本文档只写**跨部分的共同约定**：项目结构、运行方式、分层架构、通信契约、接口边界、编码规范、构建发布、排障。每个部分的实现细节与完成判据看自己的 `steps_xxx.md`，需求来源看 `docs/requirements.md`，不在这里重复。
 
-| 文档 | 回答的问题 | 谁维护 |
-|---|---|---|
-| `docs/agent-context.md` | Agent/新人最小入口：当前状态、目录、任务路由表、常用命令 | A |
-| `docs/requirements.md` | 做什么、评分怎么对、谁负责哪块 | 全员评审 |
-| `docs/development.md`（本文） | 大家怎么一起做、约定是什么 | 全员，变更需在群内说明 |
-| `docs/steps_server.md` | A 的 8 步执行清单 | A |
-| `docs/steps_core.md` | B 的 8 步执行清单 | B |
-| `docs/steps_chat.md` | C 的 8 步执行清单 | C |
-| `docs/steps_extras.md` | D 的 8 步执行清单 | D |
-| `docs/steps.md` | 总览与进度索引 | 队长（A） |
-| `docs/protocol.md` | 冻结后的通信契约、数据模型与表结构（唯一真相源） | A |
-| `docs/plan.md` | 逐日排期与每日卡片（D1~D8） | 全员 |
-| `docs/handbook.md` | 新手 Git 指南、砍需求顺序、演示脚本与答辩问答 | 全员 |
-| `docs/archive/` | 已完成步骤与历史记录归档 | — |
-| `docs/report.md` | 课程综合报告 | D 汇总，全员供稿 |
+> 全量文档目录（每篇做什么、给谁看、谁维护、是否默认必读）统一见 [`index.md`](index.md)；本节只保留与开发最直接相关的指路，不重复维护完整清单：
+>
+> - 要做什么 / 评分与验收：`requirements.md`
+> - 契约与数据模型（唯一真相源）：`protocol.md`
+> - 各部分怎么做：`steps_server.md` / `steps_core.md` / `steps_chat.md` / `steps_extras.md`（进度总览看 `steps.md`）
+> - 逐日排期与协作手册：`plan.md` / `handbook.md`
+> - Agent / 新人最小入口：`agent-context.md`
+> - 已完成步骤归档：`archive/`（默认不加载）
 
 **为什么只有一份开发文档**：协议、目录、边界是四个人的公共契约，拆成四份必然漂移；答辩也按一个项目讲。个人差异放在各自的 steps 完成判据和报告的个人反思里。
 
