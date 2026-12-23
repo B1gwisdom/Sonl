@@ -51,7 +51,7 @@
 | 31 | DOC | 追加本次会话记忆（待授权） | ✅ 2026-12-23 |
 | 32 | 集成修复 | 工程基线与依赖兼容修复 | ✅ 2026-12-23 |
 | 33 | B3 | 网络层、模型、仓储与 Token | ✅ 2026-12-23 |
-| 34 | B4 | 登录注册、自动登录与路由守卫 | ⏳ 待开始 |
+| 34 | B4 | 登录注册、自动登录与路由守卫 | ✅ 2026-12-23 |
 | 35 | B2/B5 | 核心组件与会话列表主框架 | ⏳ 待开始 |
 | 36 | B5/B7 | 好友群列表页与路由守卫初版 | ⏳ 待开始 |
 | 37 | C0 | 真实 WebSocket 客户端与重连 | ⏳ 待开始 |
@@ -146,3 +146,4 @@
 - 2026-12-23：查询并合并 B/C/D 三个开放 PR（`dfd24fb`/`836f655`/`000e206`），完成只读与临时副本基线验证并追加记忆；未推送远端，集成缺口与后续方案见执行记录及 `memory/2026-12-23.md`。
 - 2026-12-23：Step 32 完成：`app/pubspec.yaml` SDK 放宽 `^3.13.2`，补 `flutter_local_notifications`/`sqflite`/`path`/`path_provider`/`rive ^0.13.0`/`web_socket_channel` 并注册 `assets/rive/`；搜索控制器补 `legacy.dart`；`flutter pub get` 成功，`flutter analyze` 0 error（9 info/warning），`flutter test` 17 项通过。
 - 2026-12-23：Step 33 完成：新增 `core/storage/token_store.dart`、`core/network/api_client.dart`/`error_mapper.dart`、`data/models/{user,friend_request,message,conversation}.dart`、`data/repositories/{auth,user,friend,conversation}_repository.dart` 与 `core/providers.dart`；新增 8 项单测（ApiClient Token 注入/401 清理/网络错误映射/模型解析）全部通过，`flutter analyze` 0 error。
+- 2026-12-23：Step 34 完成：新增 `auth_controller.dart`、`splash_page.dart`、`login_page.dart`、`register_page.dart` 与 `core/router/app_router.dart`；`app.dart`/`main.dart` 切 `MaterialApp.router`；5 项认证/守卫 widget 测试通过（未登录跳登录、错误口令提示、登录进首页、退出后不可回退、自动登录）。
