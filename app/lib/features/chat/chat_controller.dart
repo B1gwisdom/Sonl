@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
+
 import 'chat_message.dart';
 import 'chat_transport.dart';
 
@@ -38,8 +40,41 @@ class ChatController extends ChangeNotifier {
 
   List<ChatMessage> get messages => List.unmodifiable(_messages);
 
+  /// 历史页只合并消息，不触发新消息落库或发送回调。
+  int prependHistory(Iterable<ChatMessage> history) {
+    if (_disposed) return 0;
+    final ids = <String>{
+      for (final m in _messages) ...[
+        m.id,
+        if (m.clientMsgId != null) m.clientMsgId!,
+        if (m.serverId != null) m.serverId!,
+      ],
+    };
+    final added = <ChatMessage>[];
+    for (final m in history) {
+      if (ids.contains(m.id) ||
+          (m.clientMsgId != null && ids.contains(m.clientMsgId)) ||
+          (m.serverId != null && ids.contains(m.serverId))) {
+        continue;
+      }
+      ids.addAll([
+        m.id,
+        if (m.clientMsgId != null) m.clientMsgId!,
+        if (m.serverId != null) m.serverId!,
+      ]);
+      added.add(m);
+    }
+    added.sort((a, b) => (a.seq ?? 0).compareTo(b.seq ?? 0));
+    if (added.isNotEmpty) {
+      _messages.insertAll(0, added);
+      notifyListeners();
+    }
+    return added.length;
+  }
+
   /// 应用级消息入口已分发到当前会话时调用。
-  void receiveMessage(ChatMessage message) => _handleEvent(IncomingMessage(message));
+  void receiveMessage(ChatMessage message) =>
+      _handleEvent(IncomingMessage(message));
 
   /// 返回是否接受了输入，接受后立即插入发送中的气泡。
   bool send(String input) {
@@ -80,8 +115,9 @@ class ChatController extends ChangeNotifier {
       if (_disposed) return;
       final index = _messages.indexWhere((m) => m.id == message.id);
       if (index >= 0 && _messages[index].status == MessageStatus.sending) {
-        _messages[index] =
-            _messages[index].copyWith(status: MessageStatus.failed);
+        _messages[index] = _messages[index].copyWith(
+          status: MessageStatus.failed,
+        );
         final failed = _messages[index];
         _invoke(() => onFailed?.call(failed));
         notifyListeners();
@@ -120,11 +156,13 @@ class ChatController extends ChangeNotifier {
       case RepeatedAck(:final ack):
         _applyAck(ack);
       case IncomingMessage(:final message):
-        final exists = _messages.any((m) =>
-            m.id == message.id ||
-            (message.clientMsgId != null &&
-                m.clientMsgId == message.clientMsgId) ||
-            (message.serverId != null && m.serverId == message.serverId));
+        final exists = _messages.any(
+          (m) =>
+              m.id == message.id ||
+              (message.clientMsgId != null &&
+                  m.clientMsgId == message.clientMsgId) ||
+              (message.serverId != null && m.serverId == message.serverId),
+        );
         if (!exists) {
           _messages.add(message);
           _invoke(() => onReceived?.call(message));

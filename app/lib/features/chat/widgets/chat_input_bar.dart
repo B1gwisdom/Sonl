@@ -51,7 +51,11 @@ class ChatInputBar extends StatelessWidget {
                 key: const ValueKey('send-message'),
                 onPressed: canSend ? onSend : null,
                 tooltip: '发送',
-                icon: const Icon(Icons.send_rounded),
+                icon: AnimatedScale(
+                  scale: canSend ? 1 : 0.85,
+                  duration: const Duration(milliseconds: 160),
+                  child: const Icon(Icons.send_rounded),
+                ),
               ),
             ],
           ),

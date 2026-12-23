@@ -7,13 +7,16 @@ import 'package:go_router/go_router.dart';
 import '../../core/network/error_mapper.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/loading_view.dart';
+import '../../core/ws/presence_handler.dart';
 import '../../core/ws/ws_client.dart';
 import '../../data/local/models/local_models.dart';
 import '../../data/models/conversation.dart';
 import '../../data/models/message.dart';
 import '../../data/repositories/local_message_repository.dart';
 import '../auth/auth_controller.dart';
+import 'chat_activity_provider.dart';
 import 'chat_controller.dart';
+import 'chat_history_page.dart';
 import 'chat_history_sync.dart';
 import 'chat_message.dart';
 import 'chat_page.dart';
@@ -26,7 +29,7 @@ import 'notifiers/message_notice.dart';
 import 'ws_chat_transport.dart';
 
 /// 真实聊天路由页：加载本地/远端历史、创建 WS 传输、落库与断线补拉。
-class ChatRoutePage extends ConsumerStatefulWidget {
+class ChatRoutePage extends StatelessWidget {
   const ChatRoutePage({
     super.key,
     required this.convId,
@@ -41,10 +44,30 @@ class ChatRoutePage extends ConsumerStatefulWidget {
   final String? initialMessageId;
 
   @override
-  ConsumerState<ChatRoutePage> createState() => _ChatRoutePageState();
+  Widget build(BuildContext context) => _ChatRouteContent(
+    key: ValueKey(convId),
+    convId: convId,
+    initialName: initialName,
+    initialMessageId: initialMessageId,
+  );
 }
 
-class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
+class _ChatRouteContent extends ConsumerStatefulWidget {
+  const _ChatRouteContent({
+    super.key,
+    required this.convId,
+    this.initialName,
+    this.initialMessageId,
+  });
+  final String convId;
+  final String? initialName;
+  final String? initialMessageId;
+
+  @override
+  ConsumerState<_ChatRouteContent> createState() => _ChatRoutePageState();
+}
+
+class _ChatRoutePageState extends ConsumerState<_ChatRouteContent> {
   late final WsClient _wsClient;
   late final WsChatTransport _transport;
   late final ChatHistorySync _sync;
@@ -60,6 +83,7 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
   String? _error;
   String _currentUserId = '';
   String _title = '';
+  String _peerId = '';
   List<ChatMessage> _initialMessages = const [];
   ChatGroup? _group;
   GroupRepository? _groupRepository;
@@ -199,6 +223,9 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
     if (conversation == null) return;
     _title = conversation.title;
     for (final member in conversation.members) {
+      ref
+          .read(chatActivityProvider)
+          .registerName(conversation.id, member.id, member.displayName);
       _membersById[member.id] = ChatSenderProfile(
         nickname: member.displayName,
         avatar: member.avatar,
@@ -206,6 +233,11 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
     }
     final peer = conversation.peer;
     if (peer != null) {
+      _peerId = peer.id;
+      final presence = ref.read(chatActivityProvider).presence;
+      if (presence.status(peer.id) == PresenceStatus.unknown) {
+        presence.update(peer.id, peer.online);
+      }
       _membersById[peer.id] = ChatSenderProfile(
         nickname: peer.displayName,
         avatar: peer.avatar,
@@ -224,10 +256,7 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
               .toList(growable: false)
         : [
             for (final id in conversation.memberIds)
-              GroupMember(
-                id: id,
-                nickname: id == _currentUserId ? '我' : id,
-              ),
+              GroupMember(id: id, nickname: id == _currentUserId ? '我' : id),
           ];
     final group = ChatGroup(
       id: conversation.id,
@@ -258,15 +287,18 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
       _applyConversationMetadata(conversation);
 
       var local = await _safeLocalPage();
+      if (!mounted) return;
       String? restError;
+      List<ChatMessage>? remoteFallback;
       try {
         final server = await ref
             .read(conversationRepositoryProvider)
             .listMessages(widget.convId, limit: 30);
-        await _safeUpsert(
-          server.map(_toLocalMessage).toList(growable: false),
-        );
+        await _safeUpsert(server.map(_toLocalMessage).toList(growable: false));
         local = await _safeLocalPage();
+        if (local.isEmpty) {
+          remoteFallback = server.map(_toChatMessage).toList(growable: false);
+        }
       } on ApiException catch (error) {
         restError = error.message;
       } catch (_) {
@@ -286,9 +318,12 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
         if (message.seq > maxSeq) maxSeq = message.seq;
       }
       if (maxSeq > 0) _transport.updateLastSeq(maxSeq);
-      final converted = local
-          .map(_fromLocalMessage)
-          .toList(growable: false);
+      final converted = local.isEmpty && remoteFallback != null
+          ? remoteFallback
+          : local.map(_fromLocalMessage).toList(growable: false);
+      for (final message in converted) {
+        if (message.seq != null) _transport.updateLastSeq(message.seq!);
+      }
       setState(() {
         _initialMessages = converted;
         _loading = false;
@@ -296,7 +331,6 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
       });
       _inbox.unread.clear(widget.convId);
       unawaited(_clearLocalUnread());
-      if (maxSeq > 0) unawaited(_markRead(maxSeq));
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -312,15 +346,48 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
     }
   }
 
-  Future<void> _markRead(int seq) async {
+  /// 优先使用服务端游标，离线时退回 D 的本地分页。
+  Future<ChatHistoryPage> _loadOlder(int beforeSeq) async {
+    const limit = 50;
+    final convId = widget.convId;
+    final repository = ref.read(conversationRepositoryProvider);
+    List<LocalMessage> local = const [];
     try {
-      await ref.read(conversationRepositoryProvider).markRead(
-        widget.convId,
-        seq,
+      local = await _local.pageLocal(
+        convId,
+        beforeSeq: beforeSeq,
+        limit: limit,
       );
     } catch (_) {
-      // 已读上报失败不打断聊天。
+      // 本地库不可用时仍尝试远端。
     }
+    List<Message>? remote;
+    try {
+      remote = await repository.listMessages(
+        convId,
+        beforeSeq: beforeSeq,
+        limit: limit,
+      );
+      await _safeUpsert(remote.map(_toLocalMessage).toList());
+    } catch (_) {
+      if (local.isEmpty) rethrow;
+    }
+    final bySeq = <int, ChatMessage>{
+      for (final m in local)
+        if (m.seq > 0 && m.seq < beforeSeq) m.seq: _fromLocalMessage(m),
+      if (remote != null)
+        for (final m in remote)
+          if (m.seq > 0 && m.seq < beforeSeq) m.seq: _toChatMessage(m),
+    };
+    final messages = bySeq.values.toList()
+      ..sort((a, b) => a.seq!.compareTo(b.seq!));
+    final page = messages.length > limit
+        ? messages.sublist(messages.length - limit)
+        : messages;
+    return ChatHistoryPage(
+      messages: page,
+      hasMore: page.isNotEmpty && page.first.seq! > 1,
+    );
   }
 
   Future<void> _clearLocalUnread() async {
@@ -412,8 +479,7 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
       clientMsgId: clientMsgId,
       id: message.serverId ?? message.id,
       convId: widget.convId,
-      senderId:
-          message.senderId ?? (message.isMine ? _currentUserId : ''),
+      senderId: message.senderId ?? (message.isMine ? _currentUserId : ''),
       seq: seq,
       content: message.content,
       createdAt: message.createdAt.millisecondsSinceEpoch,
@@ -477,8 +543,11 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
       convId: widget.convId,
       peerNickname: _title,
       initialMessages: _initialMessages,
+      loadOlder: _loadOlder,
       createTransport: () => _transport,
       wsClient: _wsClient,
+      activity: ref.watch(chatActivityProvider),
+      peerUserId: _peerId,
       group: _group,
       groupRepository: _groupRepository,
       onControllerReady: _bindController,
@@ -487,9 +556,8 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
       onFailed: _onFailed,
       onReceived: _onReceived,
       highlightMessageId: widget.initialMessageId,
-      onSearch: () => context.push(
-        '/search?convId=${Uri.encodeComponent(widget.convId)}',
-      ),
+      onSearch: () =>
+          context.push('/search?convId=${Uri.encodeComponent(widget.convId)}'),
     );
   }
 }
