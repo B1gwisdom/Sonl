@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/ws/ws_client.dart';
 import 'chat_controller.dart';
 import 'chat_message.dart';
 import 'chat_transport.dart';
@@ -17,6 +18,7 @@ import 'widgets/mock_connection_banner.dart';
 import 'widgets/group_message_bubble.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/time_divider.dart';
+import 'widgets/ws_connection_banner.dart';
 
 /// 单聊页面。演示时使用内存传输，集成时可传入其他实现。
 class ChatPage extends StatefulWidget {
@@ -31,6 +33,9 @@ class ChatPage extends StatefulWidget {
     this.inbox,
     this.onSimulateIncoming,
     this.onSimulateOther,
+    this.initialMessages,
+    this.wsClient,
+    this.onControllerReady,
   }) : assert(group == null || groupRepository != null);
 
   final String convId;
@@ -42,6 +47,15 @@ class ChatPage extends StatefulWidget {
   final ChatInbox? inbox;
   final VoidCallback? onSimulateIncoming;
   final VoidCallback? onSimulateOther;
+
+  /// 进入页面时的历史消息（真实路由从 REST 拉取）；为空时模拟传输使用示例消息。
+  final List<ChatMessage>? initialMessages;
+
+  /// 真实 WS 客户端，传入时在页面顶部显示连接状态提示。
+  final WsClient? wsClient;
+
+  /// 控制器创建完成后的回调，供路由页在重连补拉时注入消息。
+  final ValueChanged<ChatController>? onControllerReady;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -71,8 +85,11 @@ class _ChatPageState extends State<ChatPage> {
     _controller = ChatController(
       convId: widget.convId,
       transport: transport,
-      initialMessages: transport is MockChatTransport ? _examples() : null,
+      initialMessages:
+          widget.initialMessages ??
+          (transport is MockChatTransport ? _examples() : null),
     );
+    widget.onControllerReady?.call(_controller);
     _lastCount = _controller.messages.length;
     _controller.addListener(_onMessagesChanged);
     final inbox = widget.inbox;
@@ -301,6 +318,12 @@ class _ChatPageState extends State<ChatPage> {
       ),
       body: Column(
         children: [
+          if (widget.wsClient case final wsClient?)
+            ListenableBuilder(
+              listenable: wsClient,
+              builder: (context, _) =>
+                  WsConnectionBanner(state: wsClient.state),
+            ),
           if (_controller.transport case final MockChatTransport transport)
             AnimatedBuilder(
               animation: transport.connection,

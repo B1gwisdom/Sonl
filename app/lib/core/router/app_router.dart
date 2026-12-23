@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/register_page.dart';
+import '../../features/chat/chat_route_page.dart';
 import '../../features/contacts/add_friend_page.dart';
 import '../../features/contacts/friend_requests_page.dart';
 import '../../features/groups/create_group_page.dart';
@@ -65,11 +66,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/chat/:convId',
         builder: (context, state) {
           final convId = state.pathParameters['convId'] ?? '';
-          final name = state.uri.queryParameters['name'] ?? convId;
-          return Scaffold(
-            appBar: AppBar(title: Text(name)),
-            body: const Center(child: Text('聊天页即将接入真实连接')),
-          );
+          final name = state.uri.queryParameters['name'];
+          return ChatRoutePage(convId: convId, initialName: name);
         },
       ),
     ],

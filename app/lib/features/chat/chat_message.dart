@@ -1,3 +1,5 @@
+import '../../data/models/message.dart';
+
 /// 本地消息的显示与发送状态。
 enum MessageStatus { sending, sent, failed }
 
@@ -28,6 +30,28 @@ class ChatMessage {
   final String? senderId;
   final String? senderNickname;
   final String? senderAvatar;
+
+  /// 将服务端协议 Message（REST 历史或 WS `msg.new`）转为界面消息。
+  factory ChatMessage.fromProtocol(
+    Message message, {
+    required String currentUserId,
+    String? senderNickname,
+    String? senderAvatar,
+  }) {
+    return ChatMessage(
+      id: message.id,
+      content: message.content,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(message.createdAt),
+      isMine: message.senderId == currentUserId,
+      status: MessageStatus.sent,
+      clientMsgId: message.clientMsgId,
+      serverId: message.id,
+      seq: message.seq,
+      senderId: message.senderId,
+      senderNickname: senderNickname,
+      senderAvatar: senderAvatar,
+    );
+  }
 
   ChatMessage copyWith({
     DateTime? createdAt,
