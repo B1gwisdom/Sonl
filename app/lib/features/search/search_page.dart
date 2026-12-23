@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +20,6 @@ class SearchPage extends ConsumerStatefulWidget {
 
 class _SearchPageState extends ConsumerState<SearchPage> {
   final TextEditingController _input = TextEditingController();
-  Timer? _debounce;
 
   @override
   void initState() {
@@ -30,6 +27,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     _input.text = widget.initialQuery;
     if (widget.initialQuery.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         ref
             .read(searchControllerProvider.notifier)
             .search(widget.initialQuery, convId: widget.convId);
@@ -39,29 +37,29 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _input.dispose();
     super.dispose();
   }
 
   void _onChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref
-          .read(searchControllerProvider.notifier)
-          .search(value, convId: widget.convId);
-    });
+    setState(() {});
+    ref
+        .read(searchControllerProvider.notifier)
+        .scheduleSearch(value, convId: widget.convId);
   }
 
   void _openHit(SearchHit hit) {
     final msgId = hit.messageId ?? hit.refId ?? '';
     if (hit.kind == SearchHitKind.contact) {
-      context.go('/contacts');
+      context.push('/contacts');
       return;
     }
     if (hit.convId == null) return;
-    final query = msgId.isEmpty ? '' : '?msgId=${Uri.encodeComponent(msgId)}';
-    context.go('/chat/${hit.convId}$query');
+    var query = '?name=${Uri.encodeComponent(hit.title)}';
+    if (hit.kind == SearchHitKind.message && msgId.isNotEmpty) {
+      query += '&msgId=${Uri.encodeComponent(msgId)}';
+    }
+    context.push('/chat/${hit.convId}$query');
   }
 
   @override
@@ -89,6 +87,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     onPressed: () {
                       _input.clear();
                       ref.read(searchControllerProvider.notifier).clear();
+                      setState(() {});
                     },
                   ),
           ),

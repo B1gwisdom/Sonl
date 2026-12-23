@@ -94,11 +94,14 @@ class MessageDao {
     final db = await _database;
     final where = beforeSeq == null ? 'conv_id = ?' : 'conv_id = ? AND seq < ?';
     final args = beforeSeq == null ? [convId] : [convId, beforeSeq];
+    // 已确认消息按 seq 倒序取最新，未确认（seq=0）的本地乐观消息排在最后；
+    // 反转后得到「已确认按 seq 升序 + 未确认按创建时间升序」的时间线。
     final rows = await db.query(
       table,
       where: where,
       whereArgs: args,
-      orderBy: 'seq DESC',
+      orderBy: 'CASE WHEN seq = 0 THEN 1 ELSE 0 END DESC, '
+          'seq DESC, created_at DESC',
       limit: limit,
     );
     return rows

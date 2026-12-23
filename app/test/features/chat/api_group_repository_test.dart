@@ -3,7 +3,6 @@ import 'package:sonl/data/models/conversation.dart';
 import 'package:sonl/data/models/message.dart';
 import 'package:sonl/data/models/user.dart';
 import 'package:sonl/data/repositories/conversation_repository.dart';
-import 'package:sonl/data/repositories/friend_repository.dart';
 import 'package:sonl/features/chat/group_member.dart';
 import 'package:sonl/features/chat/group_repository_impl.dart';
 

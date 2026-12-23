@@ -7,12 +7,19 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 /// 表结构与 `docs/protocol.md` §6 对齐；客户端额外增加 status / sync_state。
 /// 数据库文件不入库，卸载应用或清除数据后可自动重建。
 class AppDatabase {
-  AppDatabase({this.databaseFactory, this.databaseName = 'sonl_local.db'});
+  AppDatabase({
+    this.databaseFactory,
+    this.databaseName = 'sonl_local.db',
+    this.databasePath,
+  });
 
   static final AppDatabase instance = AppDatabase();
 
   final sqflite.DatabaseFactory? databaseFactory;
   final String databaseName;
+
+  /// 测试或特殊环境可直接指定数据库绝对路径；为空时使用应用文档目录。
+  final String? databasePath;
   sqflite.Database? _database;
 
   static const int schemaVersion = 1;
@@ -26,8 +33,14 @@ class AppDatabase {
 
   Future<sqflite.Database> _open() async {
     final factory = databaseFactory ?? sqflite.databaseFactory;
-    final dir = await getApplicationDocumentsDirectory();
-    final path = p.join(dir.path, databaseName);
+    final explicitPath = databasePath;
+    final String path;
+    if (explicitPath != null && explicitPath.isNotEmpty) {
+      path = explicitPath;
+    } else {
+      final dir = await getApplicationDocumentsDirectory();
+      path = p.join(dir.path, databaseName);
+    }
     return factory.openDatabase(
       path,
       options: sqflite.OpenDatabaseOptions(

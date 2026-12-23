@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'chat_message.dart';
 import 'chat_transport.dart';
 
+typedef ChatMessageHook = void Function(ChatMessage message);
+typedef ChatAckHook = void Function(ChatMessage message, ChatAck ack);
+
 /// 管理消息列表和发送状态，页面通过监听变化刷新。
 class ChatController extends ChangeNotifier {
   ChatController({
@@ -11,10 +14,20 @@ class ChatController extends ChangeNotifier {
     required this.transport,
     List<ChatMessage>? initialMessages,
     String Function()? createId,
-  })  : _messages = List.of(initialMessages ?? const []),
-        _createId = createId ?? _uuid {
+    this.onSending,
+    this.onAcked,
+    this.onFailed,
+    this.onReceived,
+  }) : _messages = List.of(initialMessages ?? const []),
+       _createId = createId ?? _uuid {
     _subscription = transport.events.listen(_handleEvent);
   }
+
+  /// 本地落库钩子：乐观插入、确认、失败与收到消息。
+  final ChatMessageHook? onSending;
+  final ChatAckHook? onAcked;
+  final ChatMessageHook? onFailed;
+  final ChatMessageHook? onReceived;
 
   final String convId;
   final ChatTransport transport;
@@ -42,6 +55,7 @@ class ChatController extends ChangeNotifier {
       status: MessageStatus.sending,
     );
     _messages.add(message);
+    _invoke(() => onSending?.call(message));
     notifyListeners();
     unawaited(_deliver(message));
     return true;
@@ -53,6 +67,7 @@ class ChatController extends ChangeNotifier {
     if (index < 0 || _messages[index].status != MessageStatus.failed) return;
     final message = _messages[index].copyWith(status: MessageStatus.sending);
     _messages[index] = message;
+    _invoke(() => onSending?.call(message));
     notifyListeners();
     unawaited(_deliver(message));
   }
@@ -67,6 +82,8 @@ class ChatController extends ChangeNotifier {
       if (index >= 0 && _messages[index].status == MessageStatus.sending) {
         _messages[index] =
             _messages[index].copyWith(status: MessageStatus.failed);
+        final failed = _messages[index];
+        _invoke(() => onFailed?.call(failed));
         notifyListeners();
       }
     }
@@ -83,7 +100,18 @@ class ChatController extends ChangeNotifier {
       seq: ack.seq,
       createdAt: ack.createdAt,
     );
+    final acked = _messages[index];
+    _invoke(() => onAcked?.call(acked, ack));
     notifyListeners();
+  }
+
+  void _invoke(void Function()? callback) {
+    if (callback == null) return;
+    try {
+      callback();
+    } catch (_) {
+      // 本地持久化等副作用失败不影响聊天状态。
+    }
   }
 
   void _handleEvent(ChatEvent event) {
@@ -99,6 +127,7 @@ class ChatController extends ChangeNotifier {
             (message.serverId != null && m.serverId == message.serverId));
         if (!exists) {
           _messages.add(message);
+          _invoke(() => onReceived?.call(message));
           notifyListeners();
         }
     }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -42,36 +44,67 @@ class SearchState {
   }
 }
 
-/// 搜索控制器：300ms 防抖由页面负责，控制器只做查询与状态流转。
+/// 搜索控制器：内置 300ms 防抖，处理竞态（只采用最后一次查询结果）与空关键字清空。
 class SearchController extends StateNotifier<SearchState> {
-  SearchController(this._dao) : super(const SearchState());
+  SearchController(
+    this._dao, {
+    this.debounce = const Duration(milliseconds: 300),
+  }) : super(const SearchState());
 
   final SearchDao _dao;
+  final Duration debounce;
+  Timer? _timer;
   int _generation = 0;
 
+  /// 输入变化时调用：300ms 防抖后发起查询。
+  void scheduleSearch(String keyword, {String? convId}) {
+    _timer?.cancel();
+    if (keyword.trim().isEmpty) {
+      clear();
+      return;
+    }
+    _timer = Timer(debounce, () {
+      _timer = null;
+      unawaited(search(keyword, convId: convId));
+    });
+  }
+
+  /// 立即发起查询（忽略防抖）。
   Future<void> search(String keyword, {String? convId}) async {
+    _timer?.cancel();
+    _timer = null;
     final trimmed = keyword.trim();
     final generation = ++_generation;
     if (trimmed.isEmpty) {
       state = const SearchState();
       return;
     }
-    state = state.copyWith(loading: true, clearError: true, query: trimmed);
+    // 新查询清空旧结果，避免展示与当前关键字不匹配的命中。
+    state = SearchState(loading: true, query: trimmed);
     try {
       final hits = convId == null
           ? await _dao.search(trimmed)
           : await _dao.searchMessages(trimmed, convId: convId);
       if (generation != _generation) return;
-      state = state.copyWith(hits: hits, loading: false);
+      state = SearchState(hits: hits, loading: false, query: trimmed);
     } catch (e) {
       if (generation != _generation) return;
-      state = state.copyWith(loading: false, error: '搜索失败：$e');
+      state = SearchState(loading: false, query: trimmed, error: '搜索失败：$e');
     }
   }
 
   void clear() {
+    _timer?.cancel();
+    _timer = null;
     _generation++;
     state = const SearchState();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    super.dispose();
   }
 }
 

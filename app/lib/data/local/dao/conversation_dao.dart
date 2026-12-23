@@ -92,6 +92,14 @@ class ConversationDao {
     );
   }
 
+  Future<void> incrementUnread(String convId) async {
+    final db = await _database;
+    await db.rawUpdate(
+      'UPDATE $table SET unread = unread + 1 WHERE id = ?',
+      [convId],
+    );
+  }
+
   Future<void> clearUnread(String convId) => setUnread(convId, 0);
 
   Future<int> totalUnread() async {

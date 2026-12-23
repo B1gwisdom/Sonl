@@ -61,13 +61,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/groups/create',
         builder: (_, _) => const CreateGroupPage(),
       ),
-      GoRoute(path: '/search', builder: (_, _) => const SearchPage()),
+      GoRoute(
+        path: '/search',
+        builder: (_, state) => SearchPage(
+          initialQuery: state.uri.queryParameters['q'] ?? '',
+          convId: state.uri.queryParameters['convId'],
+        ),
+      ),
       GoRoute(
         path: '/chat/:convId',
         builder: (context, state) {
           final convId = state.pathParameters['convId'] ?? '';
           final name = state.uri.queryParameters['name'];
-          return ChatRoutePage(convId: convId, initialName: name);
+          final msgId = state.uri.queryParameters['msgId'];
+          return ChatRoutePage(
+            convId: convId,
+            initialName: name,
+            initialMessageId: msgId,
+          );
         },
       ),
     ],

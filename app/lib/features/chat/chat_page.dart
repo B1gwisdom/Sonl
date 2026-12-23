@@ -36,6 +36,12 @@ class ChatPage extends StatefulWidget {
     this.initialMessages,
     this.wsClient,
     this.onControllerReady,
+    this.onSending,
+    this.onAcked,
+    this.onFailed,
+    this.onReceived,
+    this.highlightMessageId,
+    this.onSearch,
   }) : assert(group == null || groupRepository != null);
 
   final String convId;
@@ -57,6 +63,18 @@ class ChatPage extends StatefulWidget {
   /// 控制器创建完成后的回调，供路由页在重连补拉时注入消息。
   final ValueChanged<ChatController>? onControllerReady;
 
+  /// 本地落库钩子，由真实路由页注入。
+  final ChatMessageHook? onSending;
+  final ChatAckHook? onAcked;
+  final ChatMessageHook? onFailed;
+  final ChatMessageHook? onReceived;
+
+  /// 从搜索跳转时高亮并滚动定位到的消息（匹配 id / clientMsgId / serverId）。
+  final String? highlightMessageId;
+
+  /// 会话内搜索入口回调。
+  final VoidCallback? onSearch;
+
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -64,8 +82,9 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _highlightKey = GlobalKey();
   late final ChatController _controller;
-  StreamSubscription? _inboxSubscription;
+  StreamSubscription<dynamic>? _inboxSubscription;
   GroupController? _groupController;
   int _simulatedSender = 0;
   int _lastCount = 0;
@@ -88,10 +107,19 @@ class _ChatPageState extends State<ChatPage> {
       initialMessages:
           widget.initialMessages ??
           (transport is MockChatTransport ? _examples() : null),
+      onSending: widget.onSending,
+      onAcked: widget.onAcked,
+      onFailed: widget.onFailed,
+      onReceived: widget.onReceived,
     );
     widget.onControllerReady?.call(_controller);
     _lastCount = _controller.messages.length;
     _controller.addListener(_onMessagesChanged);
+    if (widget.highlightMessageId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_revealHighlighted());
+      });
+    }
     final inbox = widget.inbox;
     if (inbox != null) {
       _inboxSubscription = inbox.events.listen((notice) {
@@ -133,6 +161,27 @@ class _ChatPageState extends State<ChatPage> {
           createdAt: now.subtract(Duration(minutes: examples[i].$3)),
         ),
     ];
+  }
+
+  bool _isHighlighted(ChatMessage message) {
+    final target = widget.highlightMessageId;
+    if (target == null || target.isEmpty) return false;
+    return message.id == target ||
+        message.clientMsgId == target ||
+        message.serverId == target;
+  }
+
+  Future<void> _revealHighlighted() async {
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    final context = _highlightKey.currentContext;
+    if (context == null) return;
+    await Scrollable.ensureVisible(
+      context,
+      alignment: 0.4,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
   }
 
   void _onMessagesChanged() {
@@ -177,7 +226,7 @@ class _ChatPageState extends State<ChatPage> {
     if (transport is! MockChatTransport) return;
     if (action == 'inbox') {
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => const InboxDemoPage()));
+          .push(MaterialPageRoute<void>(builder: (_) => const InboxDemoPage()));
       return;
     }
     if (action == 'other') {
@@ -241,7 +290,7 @@ class _ChatPageState extends State<ChatPage> {
     final controller = _groupController;
     if (controller == null) return;
     final left = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
+      MaterialPageRoute<bool>(
         builder: (_) => GroupDetailPage(controller: controller),
       ),
     );
@@ -259,6 +308,42 @@ class _ChatPageState extends State<ChatPage> {
     _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  Widget _buildMessageItem(List<ChatMessage> messages, int index) {
+    final message = messages[index];
+    final highlighted = _isHighlighted(message);
+    final bubble = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_startsGroup(messages, index))
+          TimeDivider(time: message.createdAt, now: DateTime.now()),
+        if (_groupController != null)
+          GroupMessageBubble(
+            key: ValueKey(message.id),
+            message: message,
+            onRetry: () => _controller.retry(message.id),
+          )
+        else
+          MessageBubble(
+            key: ValueKey(message.id),
+            message: message,
+            onRetry: () => _controller.retry(message.id),
+          ),
+      ],
+    );
+    if (!highlighted) return bubble;
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: _highlightKey,
+      decoration: BoxDecoration(
+        color: colors.primary.withValues(alpha: 0.12),
+        border: Border(
+          left: BorderSide(color: colors.primary, width: 3),
+        ),
+      ),
+      child: bubble,
+    );
   }
 
   @override
@@ -284,6 +369,12 @@ class _ChatPageState extends State<ChatPage> {
           ),
         ),
         actions: [
+          if (widget.onSearch != null)
+            IconButton(
+              tooltip: '搜索聊天记录',
+              onPressed: widget.onSearch,
+              icon: const Icon(Icons.search_rounded),
+            ),
           if (_groupController != null)
             IconButton(
               tooltip: '群详情',
@@ -333,37 +424,17 @@ class _ChatPageState extends State<ChatPage> {
           Expanded(
             child: messages.isEmpty
                 ? const Center(child: Text('暂无消息，发一条试试吧'))
-                : ListView.builder(
+                : SingleChildScrollView(
                     controller: _scroll,
                     reverse: true,
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: messages.length,
-                    itemBuilder: (context, index) {
-                      final chronologicalIndex = messages.length - 1 - index;
-                      final message = messages[chronologicalIndex];
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_startsGroup(messages, chronologicalIndex))
-                            TimeDivider(
-                              time: message.createdAt,
-                              now: DateTime.now(),
-                            ),
-                          if (_groupController != null)
-                            GroupMessageBubble(
-                              key: ValueKey(message.id),
-                              message: message,
-                              onRetry: () => _controller.retry(message.id),
-                            )
-                          else
-                            MessageBubble(
-                              key: ValueKey(message.id),
-                              message: message,
-                              onRetry: () => _controller.retry(message.id),
-                            ),
-                        ],
-                      );
-                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = messages.length - 1; i >= 0; i--)
+                          _buildMessageItem(messages, i),
+                      ],
+                    ),
                   ),
           ),
           ChatInputBar(

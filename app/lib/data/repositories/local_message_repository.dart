@@ -81,4 +81,81 @@ class LocalMessageRepository {
       _conversationDao.clearUnread(convId);
 
   Future<int> totalUnread() => _conversationDao.totalUnread();
+
+  /// 自己发送的消息确认后更新会话预览与 lastSeq，不增加未读。
+  Future<void> recordOutgoing({
+    required String convId,
+    required String preview,
+    required int createdAt,
+    required int seq,
+  }) => _touchConversation(
+    convId: convId,
+    preview: preview,
+    createdAt: createdAt,
+    seq: seq,
+    incrementUnread: false,
+  );
+
+  /// 收到他人消息后更新会话预览并累加未读。
+  Future<void> recordIncoming({
+    required String convId,
+    required String preview,
+    required int createdAt,
+    required int seq,
+  }) => _touchConversation(
+    convId: convId,
+    preview: preview,
+    createdAt: createdAt,
+    seq: seq,
+    incrementUnread: true,
+  );
+
+  Future<void> _touchConversation({
+    required String convId,
+    required String preview,
+    required int createdAt,
+    required int seq,
+    required bool incrementUnread,
+  }) async {
+    final existing = await _conversationDao.byId(convId);
+    if (existing == null) {
+      await _conversationDao.upsert(
+        LocalConversation(
+          id: convId,
+          type: 'single',
+          createdAt: createdAt,
+          lastMsgAt: createdAt,
+          lastSeq: seq,
+          unread: incrementUnread ? 1 : 0,
+          lastMsgPreview: preview,
+        ),
+      );
+      return;
+    }
+    late final int nextSeq;
+    if (seq > existing.lastSeq) {
+      nextSeq = seq;
+      await _conversationDao.updateLastMessage(
+        convId: convId,
+        preview: preview,
+        lastMsgAt: createdAt,
+        lastSeq: nextSeq,
+      );
+    } else if (seq == existing.lastSeq && seq > 0 && incrementUnread) {
+      // 同一 seq 的重复推送不应重复累加未读，也不刷新预览。
+      return;
+    } else if (existing.lastSeq == 0 && existing.lastMsgPreview == null) {
+      await _conversationDao.updateLastMessage(
+        convId: convId,
+        preview: preview,
+        lastMsgAt: createdAt,
+        lastSeq: existing.lastSeq,
+      );
+    }
+    if (incrementUnread) await _conversationDao.incrementUnread(convId);
+  }
+
+  /// P2 最小实现：清空单个会话的本地消息，保留会话行。
+  Future<int> clearConversation(String convId) =>
+      _messageDao.clearConversation(convId);
 }

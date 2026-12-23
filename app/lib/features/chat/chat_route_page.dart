@@ -1,20 +1,23 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/network/error_mapper.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/loading_view.dart';
 import '../../core/ws/ws_client.dart';
+import '../../data/local/models/local_models.dart';
 import '../../data/models/conversation.dart';
 import '../../data/models/message.dart';
+import '../../data/repositories/local_message_repository.dart';
 import '../auth/auth_controller.dart';
 import 'chat_controller.dart';
 import 'chat_history_sync.dart';
 import 'chat_message.dart';
 import 'chat_page.dart';
+import 'chat_transport.dart';
 import 'group_member.dart';
 import 'group_repository.dart';
 import 'group_repository_impl.dart';
@@ -22,12 +25,20 @@ import 'notifiers/chat_inbox.dart';
 import 'notifiers/message_notice.dart';
 import 'ws_chat_transport.dart';
 
-/// 真实聊天路由页：加载历史与会话元数据、创建 WS 传输、断线重连后按 afterSeq 补拉。
+/// 真实聊天路由页：加载本地/远端历史、创建 WS 传输、落库与断线补拉。
 class ChatRoutePage extends ConsumerStatefulWidget {
-  const ChatRoutePage({super.key, required this.convId, this.initialName});
+  const ChatRoutePage({
+    super.key,
+    required this.convId,
+    this.initialName,
+    this.initialMessageId,
+  });
 
   final String convId;
   final String? initialName;
+
+  /// 搜索跳转定位的消息标识（服务端 id 或 clientMsgId）。
+  final String? initialMessageId;
 
   @override
   ConsumerState<ChatRoutePage> createState() => _ChatRoutePageState();
@@ -38,6 +49,7 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
   late final WsChatTransport _transport;
   late final ChatHistorySync _sync;
   late final ChatInbox _inbox;
+  late final LocalMessageRepository _local;
   ChatController? _controller;
   StreamSubscription<void>? _reconnectSub;
   StreamSubscription<MessageNotice>? _inboxSub;
@@ -56,6 +68,7 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
   void initState() {
     super.initState();
     _wsClient = ref.read(wsClientProvider);
+    _local = ref.read(localMessageRepositoryProvider);
     _currentUserId = ref.read(authControllerProvider).user?.id ?? '';
     _title = widget.initialName ?? widget.convId;
     _inbox = ref.read(chatInboxProvider);
@@ -117,11 +130,65 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
     );
   }
 
+  LocalMessage _toLocalMessage(Message message) {
+    return LocalMessage(
+      clientMsgId: message.clientMsgId ?? message.id,
+      id: message.id,
+      convId: message.convId,
+      senderId: message.senderId,
+      seq: message.seq,
+      type: message.type,
+      content: message.content,
+      createdAt: message.createdAt,
+      status: 'sent',
+      syncState: 0,
+    );
+  }
+
+  ChatMessage _fromLocalMessage(LocalMessage message) {
+    final profile = _resolveSender(message.senderId);
+    final status = switch (message.status) {
+      'failed' => MessageStatus.failed,
+      'sending' => MessageStatus.sending,
+      _ => MessageStatus.sent,
+    };
+    return ChatMessage(
+      id: message.clientMsgId,
+      content: message.content,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(message.createdAt),
+      isMine: message.senderId == _currentUserId,
+      status: status,
+      clientMsgId: message.clientMsgId,
+      serverId: message.id,
+      seq: message.seq > 0 ? message.seq : null,
+      senderId: message.senderId,
+      senderNickname: profile?.nickname,
+      senderAvatar: profile?.avatar,
+    );
+  }
+
   Future<List<Conversation>> _loadConversations() async {
     try {
       return await ref.read(conversationRepositoryProvider).listConversations();
     } catch (_) {
       return const [];
+    }
+  }
+
+  Future<List<LocalMessage>> _safeLocalPage() async {
+    try {
+      return await _local.pageLocal(widget.convId, limit: 100);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _safeUpsert(List<LocalMessage> messages) async {
+    if (messages.isEmpty) return;
+    try {
+      await _local.upsertFromServer(messages);
+    } catch (_) {
+      // 本地库不可用时仍可在线聊天。
     }
   }
 
@@ -184,28 +251,52 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
     });
     try {
       final conversations = await _loadConversations();
-      final messages = await ref
-          .read(conversationRepositoryProvider)
-          .listMessages(widget.convId, limit: 30);
       if (!mounted) return;
       final conversation = conversations
           .where((item) => item.id == widget.convId)
           .firstOrNull;
       _applyConversationMetadata(conversation);
-      final maxSeq = messages.isEmpty
-          ? 0
-          : messages.map((message) => message.seq).reduce(max);
-      if (messages.isNotEmpty) _transport.updateLastSeq(maxSeq);
-      final converted = messages.map(_toChatMessage).toList(growable: false);
+
+      var local = await _safeLocalPage();
+      String? restError;
+      try {
+        final server = await ref
+            .read(conversationRepositoryProvider)
+            .listMessages(widget.convId, limit: 30);
+        await _safeUpsert(
+          server.map(_toLocalMessage).toList(growable: false),
+        );
+        local = await _safeLocalPage();
+      } on ApiException catch (error) {
+        restError = error.message;
+      } catch (_) {
+        restError = '消息加载失败';
+      }
+      if (!mounted) return;
+      if (restError != null && local.isEmpty) {
+        setState(() {
+          _loading = false;
+          _error = restError;
+        });
+        return;
+      }
+
+      var maxSeq = 0;
+      for (final message in local) {
+        if (message.seq > maxSeq) maxSeq = message.seq;
+      }
+      if (maxSeq > 0) _transport.updateLastSeq(maxSeq);
+      final converted = local
+          .map(_fromLocalMessage)
+          .toList(growable: false);
       setState(() {
         _initialMessages = converted;
         _loading = false;
         _error = null;
       });
-      if (maxSeq > 0) {
-        _inbox.unread.clear(widget.convId);
-        unawaited(_markRead(maxSeq));
-      }
+      _inbox.unread.clear(widget.convId);
+      unawaited(_clearLocalUnread());
+      if (maxSeq > 0) unawaited(_markRead(maxSeq));
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -232,6 +323,14 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
     }
   }
 
+  Future<void> _clearLocalUnread() async {
+    try {
+      await _local.clearUnread(widget.convId);
+    } catch (_) {
+      // 本地未读清理失败不影响在线状态。
+    }
+  }
+
   Future<void> _pullAfterReconnect() async {
     if (_loading) return;
     try {
@@ -250,6 +349,100 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
     } catch (_) {
       // 补拉失败不打断当前会话，等待下次重连再次触发。
     }
+  }
+
+  void _onSending(ChatMessage message) {
+    final clientMsgId = message.clientMsgId ?? message.id;
+    final local = LocalMessage(
+      clientMsgId: clientMsgId,
+      id: message.serverId,
+      convId: widget.convId,
+      senderId: _currentUserId,
+      content: message.content,
+      createdAt: message.createdAt.millisecondsSinceEpoch,
+      status: 'sending',
+      syncState: 1,
+    );
+    unawaited(() async {
+      try {
+        await _local.insertSending(local);
+      } catch (_) {
+        // 本地写入失败不阻塞发送。
+      }
+    }());
+  }
+
+  void _onAcked(ChatMessage message, ChatAck ack) {
+    unawaited(() async {
+      try {
+        final createdAt = ack.createdAt.millisecondsSinceEpoch;
+        await _local.markAcked(
+          ack.clientMsgId,
+          id: ack.messageId,
+          seq: ack.seq,
+          createdAt: createdAt,
+        );
+        await _local.recordOutgoing(
+          convId: widget.convId,
+          preview: message.content,
+          createdAt: createdAt,
+          seq: ack.seq,
+        );
+      } catch (_) {
+        // 本地落库失败不影响已确认的消息展示。
+      }
+    }());
+  }
+
+  void _onFailed(ChatMessage message) {
+    final clientMsgId = message.clientMsgId ?? message.id;
+    unawaited(() async {
+      try {
+        await _local.markFailed(clientMsgId);
+      } catch (_) {
+        // 忽略本地状态写入失败。
+      }
+    }());
+  }
+
+  void _onReceived(ChatMessage message) {
+    final clientMsgId = message.clientMsgId ?? message.serverId ?? message.id;
+    final seq = message.seq ?? 0;
+    final local = LocalMessage(
+      clientMsgId: clientMsgId,
+      id: message.serverId ?? message.id,
+      convId: widget.convId,
+      senderId:
+          message.senderId ?? (message.isMine ? _currentUserId : ''),
+      seq: seq,
+      content: message.content,
+      createdAt: message.createdAt.millisecondsSinceEpoch,
+      status: 'sent',
+      syncState: 0,
+    );
+    final viewing = _inbox.unread.viewingConversation == widget.convId;
+    unawaited(() async {
+      try {
+        await _local.upsertFromServer([local]);
+        if (viewing || message.isMine) {
+          await _local.recordOutgoing(
+            convId: widget.convId,
+            preview: message.content,
+            createdAt: message.createdAt.millisecondsSinceEpoch,
+            seq: seq,
+          );
+        } else {
+          await _local.recordIncoming(
+            convId: widget.convId,
+            preview: message.content,
+            createdAt: message.createdAt.millisecondsSinceEpoch,
+            seq: seq,
+          );
+        }
+      } catch (_) {
+        // 忽略本地持久化异常。
+      }
+    }());
   }
 
   void _bindController(ChatController controller) {
@@ -289,6 +482,14 @@ class _ChatRoutePageState extends ConsumerState<ChatRoutePage> {
       group: _group,
       groupRepository: _groupRepository,
       onControllerReady: _bindController,
+      onSending: _onSending,
+      onAcked: _onAcked,
+      onFailed: _onFailed,
+      onReceived: _onReceived,
+      highlightMessageId: widget.initialMessageId,
+      onSearch: () => context.push(
+        '/search?convId=${Uri.encodeComponent(widget.convId)}',
+      ),
     );
   }
 }
