@@ -52,7 +52,7 @@
 | 32 | 集成修复 | 工程基线与依赖兼容修复 | ✅ 2026-12-23 |
 | 33 | B3 | 网络层、模型、仓储与 Token | ✅ 2026-12-23 |
 | 34 | B4 | 登录注册、自动登录与路由守卫 | ✅ 2026-12-23 |
-| 35 | B2/B5 | 核心组件与会话列表主框架 | ⏳ 待开始 |
+| 35 | B2/B5 | 核心组件与会话列表主框架 | ✅ 2026-12-23 |
 | 36 | B5/B7 | 好友群列表页与路由守卫初版 | ⏳ 待开始 |
 | 37 | C0 | 真实 WebSocket 客户端与重连 | ⏳ 待开始 |
 | 38 | C1/C2 | 单聊真实收发与失败重试 | ⏳ 待开始 |
@@ -147,3 +147,4 @@
 - 2026-12-23：Step 32 完成：`app/pubspec.yaml` SDK 放宽 `^3.13.2`，补 `flutter_local_notifications`/`sqflite`/`path`/`path_provider`/`rive ^0.13.0`/`web_socket_channel` 并注册 `assets/rive/`；搜索控制器补 `legacy.dart`；`flutter pub get` 成功，`flutter analyze` 0 error（9 info/warning），`flutter test` 17 项通过。
 - 2026-12-23：Step 33 完成：新增 `core/storage/token_store.dart`、`core/network/api_client.dart`/`error_mapper.dart`、`data/models/{user,friend_request,message,conversation}.dart`、`data/repositories/{auth,user,friend,conversation}_repository.dart` 与 `core/providers.dart`；新增 8 项单测（ApiClient Token 注入/401 清理/网络错误映射/模型解析）全部通过，`flutter analyze` 0 error。
 - 2026-12-23：Step 34 完成：新增 `auth_controller.dart`、`splash_page.dart`、`login_page.dart`、`register_page.dart` 与 `core/router/app_router.dart`；`app.dart`/`main.dart` 切 `MaterialApp.router`；5 项认证/守卫 widget 测试通过（未登录跳登录、错误口令提示、登录进首页、退出后不可回退、自动登录）。
+- 2026-12-23：Step 35 完成：新增 `core/widgets/` 8 个通用组件（PrimaryButton/AppTextField/UserAvatar/AppUnreadBadge/EmptyState/CloudHeader/SectionTitle/LoadingView+ErrorRetryView）；新增 `home_shell.dart`（底部三 Tab、搜索入口、退出登录）与 `conversation_list_page.dart`（倒序、最后消息、未读角标、下拉刷新、加载/空/错误态、本地缓存）；路由接入 `/search` 与 `/chat/:convId` 占位；新增组件与会话列表测试通过。

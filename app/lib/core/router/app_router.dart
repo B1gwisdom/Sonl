@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/register_page.dart';
-import '../../features/home/home_page.dart';
+import '../../features/home/home_shell.dart';
+import '../../features/search/search_page.dart';
 import '../../features/splash/splash_page.dart';
 
 /// 路由表与鉴权重定向：未登录访问深链统一跳转登录页。
@@ -34,7 +36,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
-      GoRoute(path: '/home', builder: (_, _) => const HomePage()),
+      GoRoute(path: '/home', builder: (_, _) => const HomeShell()),
+      GoRoute(
+        path: '/contacts',
+        builder: (_, _) => const HomeShell(initialIndex: 1),
+      ),
+      GoRoute(
+        path: '/groups',
+        builder: (_, _) => const HomeShell(initialIndex: 2),
+      ),
+      GoRoute(path: '/search', builder: (_, _) => const SearchPage()),
+      GoRoute(
+        path: '/chat/:convId',
+        builder: (context, state) {
+          final convId = state.pathParameters['convId'] ?? '';
+          final name = state.uri.queryParameters['name'] ?? convId;
+          return Scaffold(
+            appBar: AppBar(title: Text(name)),
+            body: const Center(child: Text('聊天页即将接入真实连接')),
+          );
+        },
+      ),
     ],
   );
 });

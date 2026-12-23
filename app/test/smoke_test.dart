@@ -198,18 +198,19 @@ void main() {
 
     expect(auth.loginCalls, 1);
     expect(find.byKey(const ValueKey('login-submit')), findsNothing);
-    expect(find.textContaining('API_BASE'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('还没有会话'), findsOneWidget);
   });
 
   testWidgets('退出登录后回到登录页且无法回退进首页', (tester) async {
     await tester.pumpWidget(_app(tokenStore: InMemoryTokenStore('saved')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('API_BASE'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
 
     await tester.tap(find.byTooltip('退出登录'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('login-submit')), findsOneWidget);
-    expect(find.textContaining('API_BASE'), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('已有持久化 Token 时自动登录', (tester) async {
@@ -219,6 +220,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('login-submit')), findsNothing);
-    expect(find.textContaining('API_BASE'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 }

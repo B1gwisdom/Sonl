@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../auth/auth_controller.dart';
+import '../contacts/contacts_page.dart';
+import '../groups/groups_page.dart';
+import 'conversation_list_page.dart';
+
+/// 主框架：底部三 Tab（消息 / 联系人 / 群聊），统一顶栏与退出登录。
+class HomeShell extends ConsumerStatefulWidget {
+  const HomeShell({super.key, this.initialIndex = 0});
+
+  final int initialIndex;
+
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell> {
+  late int _index = widget.initialIndex;
+
+  static const _titles = ['消息', '联系人', '群聊'];
+
+  @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialIndex != widget.initialIndex) {
+      _index = widget.initialIndex;
+    }
+  }
+
+  void _logout() {
+    ref.read(authControllerProvider.notifier).logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_titles[_index]),
+        actions: [
+          if (_index == 0)
+            IconButton(
+              tooltip: '搜索',
+              onPressed: () => context.push('/search'),
+              icon: const Icon(Icons.search_rounded),
+            ),
+          IconButton(
+            tooltip: '退出登录',
+            onPressed: _logout,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: IndexedStack(
+          index: _index,
+          children: const [
+            ConversationListPage(),
+            ContactsPage(),
+            GroupsPage(),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (value) => setState(() => _index = value),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline_rounded),
+            selectedIcon: Icon(Icons.chat_bubble_rounded),
+            label: '消息',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.people_alt_outlined),
+            selectedIcon: Icon(Icons.people_alt_rounded),
+            label: '联系人',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.group_outlined),
+            selectedIcon: Icon(Icons.group_rounded),
+            label: '群聊',
+          ),
+        ],
+      ),
+    );
+  }
+}
