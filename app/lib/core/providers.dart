@@ -5,8 +5,13 @@ import '../data/repositories/conversation_repository.dart';
 import '../data/repositories/friend_repository.dart';
 import '../data/repositories/local_message_repository.dart';
 import '../data/repositories/user_repository.dart';
+import '../features/auth/auth_controller.dart';
+import '../features/chat/notifiers/chat_inbox.dart';
+import '../features/chat/notifiers/ws_inbox_bridge.dart';
 import 'config/env.dart';
 import 'network/api_client.dart';
+import 'notifications/android_notification_backend.dart';
+import 'notifications/local_notifier.dart';
 import 'storage/token_store.dart';
 import 'ws/ws_client.dart';
 
@@ -56,3 +61,27 @@ final wsClientProvider = Provider<WsClient>((ref) {
 final wsConnectionProvider = StreamProvider<WsClientState>(
   (ref) => ref.watch(wsClientProvider).states,
 );
+
+/// 平台本地通知入口；非 Android 平台或不支持时自动降级为仅角标。
+final localNotifierProvider = Provider<LocalNotifier>(
+  (ref) => LocalNotifier(AndroidNotificationBackend()),
+);
+
+/// 应用级消息收件箱：未读计数、应用内横幅与本地通知。
+final chatInboxProvider = Provider<ChatInbox>((ref) {
+  final inbox = ChatInbox(localNotifier: ref.watch(localNotifierProvider));
+  ref.onDispose(inbox.dispose);
+  return inbox;
+});
+
+/// 全局 WS 消息桥：所有会话的 `msg.new` 进入收件箱。
+final wsInboxBridgeProvider = Provider<WsInboxBridge>((ref) {
+  final bridge = WsInboxBridge(
+    client: ref.watch(wsClientProvider),
+    inbox: ref.watch(chatInboxProvider),
+    conversations: ref.watch(conversationRepositoryProvider),
+    currentUserId: () => ref.read(authControllerProvider).user?.id ?? '',
+  );
+  ref.onDispose(bridge.dispose);
+  return bridge;
+});

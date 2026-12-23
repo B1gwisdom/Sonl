@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/decorations.dart';
+import '../../core/widgets/unread_badge.dart';
 import '../../core/ws/ws_client.dart';
 import '../auth/auth_controller.dart';
 import '../contacts/contacts_page.dart';
@@ -41,6 +42,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final wsClient = ref.watch(wsClientProvider);
+    final inbox = ref.watch(chatInboxProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_index]),
@@ -73,26 +75,38 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            selectedIcon: Icon(Icons.chat_bubble_rounded),
-            label: '消息',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.people_alt_outlined),
-            selectedIcon: Icon(Icons.people_alt_rounded),
-            label: '联系人',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.group_outlined),
-            selectedIcon: Icon(Icons.group_rounded),
-            label: '群聊',
-          ),
-        ],
+      bottomNavigationBar: ListenableBuilder(
+        listenable: inbox,
+        builder: (context, _) {
+          final unreadTotal = inbox.unread.total;
+          return NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (value) => setState(() => _index = value),
+            destinations: [
+              NavigationDestination(
+                icon: AppUnreadBadge(
+                  count: unreadTotal,
+                  child: const Icon(Icons.chat_bubble_outline_rounded),
+                ),
+                selectedIcon: AppUnreadBadge(
+                  count: unreadTotal,
+                  child: const Icon(Icons.chat_bubble_rounded),
+                ),
+                label: '消息',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.people_alt_outlined),
+                selectedIcon: Icon(Icons.people_alt_rounded),
+                label: '联系人',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.group_outlined),
+                selectedIcon: Icon(Icons.group_rounded),
+                label: '群聊',
+              ),
+            ],
+          );
+        },
       ),
     );
   }

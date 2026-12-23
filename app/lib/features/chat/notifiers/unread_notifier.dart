@@ -33,4 +33,24 @@ class UnreadNotifier extends ChangeNotifier {
   void clear(String convId) {
     if (_counts.remove(convId) != null) notifyListeners();
   }
+
+  /// 将会话列表的未读计数并入本地统计，只增不减（进入会话后由 [setViewing] 清零）。
+  void syncCounts(Map<String, int> counts) {
+    var changed = false;
+    counts.forEach((convId, count) {
+      if (count <= 0) return;
+      final current = _counts[convId] ?? 0;
+      if (count > current) {
+        _counts[convId] = count;
+        changed = true;
+      }
+    });
+    if (changed) notifyListeners();
+  }
+
+  void reset() {
+    if (_counts.isEmpty) return;
+    _counts.clear();
+    notifyListeners();
+  }
 }

@@ -13,6 +13,7 @@ import '../../core/widgets/unread_badge.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../../data/local/models/local_models.dart';
 import '../../data/models/conversation.dart';
+import '../chat/notifiers/chat_inbox.dart';
 
 class _ConversationTileData {
   const _ConversationTileData({
@@ -44,6 +45,7 @@ class ConversationListPage extends ConsumerStatefulWidget {
 }
 
 class _ConversationListPageState extends ConsumerState<ConversationListPage> {
+  late final ChatInbox _inbox;
   List<_ConversationTileData> _items = const [];
   bool _loading = true;
   String? _error;
@@ -51,7 +53,19 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage> {
   @override
   void initState() {
     super.initState();
+    _inbox = ref.read(chatInboxProvider);
+    _inbox.addListener(_onInboxChanged);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _inbox.removeListener(_onInboxChanged);
+    super.dispose();
+  }
+
+  void _onInboxChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -70,6 +84,10 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage> {
           return byTime != 0 ? byTime : b.createdAt.compareTo(a.createdAt);
         });
       if (!mounted) return;
+      _inbox.unread.syncCounts({
+        for (final conversation in conversations)
+          conversation.id: conversation.unread,
+      });
       setState(() {
         _items = sorted.map(_fromConversation).toList(growable: false);
         _loading = false;
@@ -91,6 +109,9 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage> {
       if (local.isNotEmpty) {
         final sorted = List<LocalConversation>.of(local)
           ..sort((a, b) => b.lastMsgAt.compareTo(a.lastMsgAt));
+        _inbox.unread.syncCounts({
+          for (final conversation in local) conversation.id: conversation.unread,
+        });
         setState(() {
           _items = sorted.map(_fromLocal).toList(growable: false);
           _loading = false;
@@ -168,9 +189,10 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage> {
         : '${time.month}/${time.day}';
   }
 
-  void _open(_ConversationTileData item) {
+  Future<void> _open(_ConversationTileData item) async {
     final name = Uri.encodeComponent(item.title);
-    context.push('/chat/${item.id}?name=$name');
+    await context.push('/chat/${item.id}?name=$name');
+    if (mounted) unawaited(_load(silent: true));
   }
 
   @override
@@ -258,12 +280,12 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   AppUnreadBadge(
-                    count: item.unread,
+                    count: _inbox.unread.count(item.id),
                     child: const SizedBox(width: 8, height: 8),
                   ),
                 ],
               ),
-              onTap: () => _open(item),
+              onTap: () => unawaited(_open(item)),
             ),
           );
         },

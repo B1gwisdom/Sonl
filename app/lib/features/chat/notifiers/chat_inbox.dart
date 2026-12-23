@@ -69,6 +69,15 @@ class ChatInbox extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 退出登录时清空未读与横幅。
+  void reset() {
+    if (_disposed) return;
+    dismissBanner();
+    _viewing = null;
+    unread.setViewing(null);
+    unread.reset();
+  }
+
   @override
   void dispose() {
     _disposed = true;

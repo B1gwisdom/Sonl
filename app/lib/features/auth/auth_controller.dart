@@ -27,6 +27,7 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> _handleAuthInvalid() async {
     ref.read(wsClientProvider).disconnect();
+    ref.read(chatInboxProvider).reset();
     if (state.status == AuthStatus.authenticated) {
       state = const AuthState(status: AuthStatus.unauthenticated);
     }
@@ -90,6 +91,7 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> logout() async {
     ref.read(wsClientProvider).disconnect();
+    ref.read(chatInboxProvider).reset();
     await ref.read(tokenStoreProvider).clear();
     state = const AuthState(status: AuthStatus.unauthenticated);
   }

@@ -178,10 +178,11 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                context.push(
+              onTap: () async {
+                await context.push(
                   '/chat/${group.id}?name=${Uri.encodeComponent(group.title)}',
                 );
+                if (mounted) unawaited(_load(silent: true));
               },
             ),
           );

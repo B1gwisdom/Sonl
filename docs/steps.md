@@ -56,7 +56,7 @@
 | 36 | B5/B7 | 好友群列表页与路由守卫初版 | ✅ 2026-12-23 |
 | 37 | C0 | 真实 WebSocket 客户端与重连 | ✅ 2026-12-23 |
 | 38 | C1/C2 | 单聊真实收发与失败重试 | ✅ 2026-12-23 |
-| 39 | C3/C4 | 群聊与未读横幅通知接入 | ⏳ 待开始 |
+| 39 | C3/C4 | 群聊与未读横幅通知接入 | ✅ 2026-12-23 |
 | 40 | D1 | 本地落库与离线同步接入 | ⏳ 待开始 |
 | 41 | D2 | 搜索页接线与定位测试 | ⏳ 待开始 |
 | 42 | 集成收尾 | 阶段回归验证与文档同步 | ⏳ 待开始 |
@@ -151,3 +151,4 @@
 - 2026-12-23：Step 36 完成：实现联系人页（好友列表+在线状态+单聊入口）、添加好友页（防抖搜索+验证语弹窗+发送申请）、好友申请页（同意/拒绝/外发列表）、群列表页（群名+成员数）与建群页（群名+勾选好友）；路由接入 `/contacts/add`、`/contacts/requests`、`/groups/create`；调整主题 FilledButton 最小尺寸避免 ListTile trailing 溢出；新增 5 项好友/群聊 widget 测试，`flutter test` 42 项全过，`flutter analyze` 0 error（15 条既有 info/warning）。
 - 2026-12-23：Step 37 完成：新增 `core/ws/{ws_frame,ws_socket,ws_client}.dart` 实现协议帧解析/编码、`web_socket_channel` 适配、`auth`/`auth.ok` 握手、20s 心跳、断线 1/2/4/8s 指数退避重连、`AUTH_INVALID`/`AUTH_REPLACED`（err 或 4001/4002）不重连；`providers.dart` 注入 `wsClientProvider`/`wsConnectionProvider`，`AuthController` 登录/自动登录连 WS、退出/Token 失效断开；HomeShell 顶栏显示实时连接状态；新增 10 项 WS 单测（帧解析 4 + 客户端 6），全量 `flutter test` 52 项通过，`flutter analyze` 0 error。
 - 2026-12-23：Step 38 完成：新增 `WsChatTransport`（`msg.send`→`msg.ack` 等待、`msg.new`→`IncomingMessage`、重复 ACK 事件、`err.refId` 失败、断线失败待确认消息与重连事件）、`ChatHistorySync`（`afterSeq` 分页补拉）与 `ChatRoutePage`；`ChatMessage.fromProtocol` 转换协议消息；`ChatPage` 支持历史消息/控制器回调/WS 连接异常横幅；`/chat/:convId` 替换为真实聊天页；新增 5 项传输/补拉单测，全量 `flutter test` 57 项通过，`flutter analyze` 0 error。
+- 2026-12-23：Step 39 完成：新增 `WsInboxBridge` 将全局 `msg.new`/`conversation.new` 解析为收件箱通知（群名/发送者解析、自己的消息忽略）；`ApiGroupRepository` 用 REST 接群详情的好友列表/邀请/退群；`ChatRoutePage` 加载会话元数据，群聊传入真实群成员与 `GroupRepository`，历史与实时消息带发送者昵称/头像，进入会话清零未读并上报已读；`App` 挂载 `InboxBannerHost` 实现非当前会话横幅跳转；`HomeShell` 消息 Tab 与 `ConversationListPage` 接入统一未读角标并清零；本地通知接 `AndroidNotificationBackend`，权限不可用时降级为角标；新增 4 项单测，全量 `flutter test` 61 项通过，`flutter analyze` 0 error（23 条 info）。
