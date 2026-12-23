@@ -66,4 +66,4 @@ SonlRiveView(
 - assets/rive/
 ```
 
-依赖：`rive: ^1.0.0`（以 B 最终锁定的版本为准；组件对 0.14.x/1.x 的 StateMachineController 用法做了兼容）。
+依赖：`rive: ^0.13.0`（本组件与 0.13.x 的 `StateMachineController` / `SMITrigger` / `RiveAnimation` API 兼容；0.14.x 已移除这些旧 API，本项目固定 0.13.x）。
