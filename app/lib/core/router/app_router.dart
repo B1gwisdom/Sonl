@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/register_page.dart';
+import '../../features/contacts/add_friend_page.dart';
+import '../../features/contacts/friend_requests_page.dart';
+import '../../features/groups/create_group_page.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/search/search_page.dart';
 import '../../features/splash/splash_page.dart';
@@ -42,8 +45,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const HomeShell(initialIndex: 1),
       ),
       GoRoute(
+        path: '/contacts/add',
+        builder: (_, _) => const AddFriendPage(),
+      ),
+      GoRoute(
+        path: '/contacts/requests',
+        builder: (_, _) => const FriendRequestsPage(),
+      ),
+      GoRoute(
         path: '/groups',
         builder: (_, _) => const HomeShell(initialIndex: 2),
+      ),
+      GoRoute(
+        path: '/groups/create',
+        builder: (_, _) => const CreateGroupPage(),
       ),
       GoRoute(path: '/search', builder: (_, _) => const SearchPage()),
       GoRoute(

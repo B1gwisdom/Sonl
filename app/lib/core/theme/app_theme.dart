@@ -183,7 +183,7 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(64, 48),
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
           textStyle: textTheme.labelLarge,
