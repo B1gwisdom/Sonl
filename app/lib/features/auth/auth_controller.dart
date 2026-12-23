@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/error_mapper.dart';
@@ -24,6 +26,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> _handleAuthInvalid() async {
+    ref.read(wsClientProvider).disconnect();
     if (state.status == AuthStatus.authenticated) {
       state = const AuthState(status: AuthStatus.unauthenticated);
     }
@@ -46,6 +49,7 @@ class AuthController extends Notifier<AuthState> {
     try {
       final user = await ref.read(userRepositoryProvider).getMe();
       state = AuthState(status: AuthStatus.authenticated, user: user);
+      unawaited(ref.read(wsClientProvider).connect());
     } on ApiException catch (error) {
       if (error.isAuthInvalid) {
         state = const AuthState(status: AuthStatus.unauthenticated);
@@ -64,6 +68,7 @@ class AuthController extends Notifier<AuthState> {
         .login(username: username.trim(), password: password);
     await ref.read(tokenStoreProvider).save(session.token);
     state = AuthState(status: AuthStatus.authenticated, user: session.user);
+    unawaited(ref.read(wsClientProvider).connect());
   }
 
   Future<void> register({
@@ -80,9 +85,11 @@ class AuthController extends Notifier<AuthState> {
         );
     await ref.read(tokenStoreProvider).save(session.token);
     state = AuthState(status: AuthStatus.authenticated, user: session.user);
+    unawaited(ref.read(wsClientProvider).connect());
   }
 
   Future<void> logout() async {
+    ref.read(wsClientProvider).disconnect();
     await ref.read(tokenStoreProvider).clear();
     state = const AuthState(status: AuthStatus.unauthenticated);
   }

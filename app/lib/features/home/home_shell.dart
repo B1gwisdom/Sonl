@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/providers.dart';
+import '../../core/theme/colors.dart';
+import '../../core/theme/decorations.dart';
+import '../../core/ws/ws_client.dart';
 import '../auth/auth_controller.dart';
 import '../contacts/contacts_page.dart';
 import '../groups/groups_page.dart';
@@ -36,10 +40,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final wsClient = ref.watch(wsClientProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_index]),
         actions: [
+          ListenableBuilder(
+            listenable: wsClient,
+            builder: (context, _) => _ConnectionBadge(state: wsClient.state),
+          ),
           if (_index == 0)
             IconButton(
               tooltip: '搜索',
@@ -84,6 +93,45 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             label: '群聊',
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 顶栏实时连接状态指示：已连接 / 连接中 / 重连中 / 未认证 / 离线。
+class _ConnectionBadge extends StatelessWidget {
+  const _ConnectionBadge({required this.state});
+
+  final WsClientState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (state.status) {
+      WsConnectionStatus.connected => ('已连接', AppColors.success),
+      WsConnectionStatus.connecting => ('连接中', AppColors.warning),
+      WsConnectionStatus.reconnecting => ('重连中', AppColors.warning),
+      WsConnectionStatus.unauthorized => ('未认证', AppColors.danger),
+      WsConnectionStatus.disconnected => ('离线', AppColors.danger),
+    };
+    final tooltip = state.status == WsConnectionStatus.reconnecting
+        ? '$label（第 ${state.attempt} 次）'
+        : label;
+    return Tooltip(
+      message: tooltip,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
       ),
     );
   }

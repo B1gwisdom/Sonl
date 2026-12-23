@@ -6,6 +6,7 @@ import 'package:sonl/app.dart';
 import 'package:sonl/core/network/error_mapper.dart';
 import 'package:sonl/core/providers.dart';
 import 'package:sonl/core/storage/token_store.dart';
+import 'package:sonl/core/ws/ws_client.dart';
 import 'package:sonl/data/models/user.dart';
 import 'package:sonl/data/repositories/auth_repository.dart';
 import 'package:sonl/data/repositories/conversation_repository.dart';
@@ -21,6 +22,18 @@ const _user = User(
   nickname: '云朵一号',
   createdAt: 1,
 );
+
+/// 测试中不建立真实网络连接，保持顶栏状态为离线。
+class _NoopWsClient extends WsClient {
+  _NoopWsClient()
+    : super(wsUrl: 'ws://localhost/ws', tokenProvider: () async => null);
+
+  @override
+  Future<void> connect() async {}
+
+  @override
+  void disconnect() {}
+}
 
 class _FakeAuthRepository implements AuthRepository {
   _FakeAuthRepository({this.error});
@@ -134,6 +147,7 @@ Widget _app({
         _FakeConversationRepository(),
       ),
       friendRepositoryProvider.overrideWithValue(_FakeFriendRepository()),
+      wsClientProvider.overrideWithValue(_NoopWsClient()),
     ],
     child: const SonlApp(),
   );
